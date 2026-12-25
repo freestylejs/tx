@@ -80,18 +80,18 @@
         }
     },
     "devDependencies": {
-        "vite": "8.2.1",
+        "vite": "8.4.4",
         "@tailwind-x/testkit": "workspace:*",
-        "@vitejs/plugin-vue": "6.0.10",
-        "vue": "3.5.44",
-        "@sveltejs/vite-plugin-svelte": "7.3.1",
-        "svelte": "5.57.3",
-        "webpack": "5.109.2",
-        "css-loader": "7.1.4",
+        "@vitejs/plugin-vue": "6.1.2",
+        "vue": "3.5.48",
+        "@sveltejs/vite-plugin-svelte": "7.3.3",
+        "svelte": "5.61.1",
+        "webpack": "5.114.0",
+        "css-loader": "7.1.5",
         "style-loader": "4.0.0",
-        "next": "16.3.0",
-        "react": "19.2.0",
-        "react-dom": "19.2.0",
-        "postcss": "8.5.32"
+        "next": "16.5.3",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "postcss": "8.5.35"
     }
 }

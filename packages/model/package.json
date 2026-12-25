@@ -34,6 +34,6 @@
         "@tailwind-x/runtime": "workspace:*"
     },
     "devDependencies": {
-        "mdn-data": "2.37.1"
+        "mdn-data": "2.39.0"
     }
 }

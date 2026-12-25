@@ -99,12 +99,12 @@
     },
     "dependencies": {
         "commander": "15.1.0",
-        "oxc-parser": "0.158.0",
+        "oxc-parser": "0.163.0",
         "lightningcss": "1.33.0",
-        "oxc-resolver": "11.24.2",
+        "oxc-resolver": "11.25.0",
         "@tailwind-x/runtime": "workspace:*",
-        "oxc-transform": "0.158.0",
-        "postcss": "8.5.32",
+        "oxc-transform": "0.163.0",
+        "postcss": "8.5.35",
         "postcss-value-parser": "4.2.0"
     },
     "peerDependencies": {
@@ -143,12 +143,12 @@
         "@tailwind-x/testkit": "workspace:*",
         "@tailwindcss/oxide": "4.3.5",
         "tailwindcss": "4.3.5",
-        "vite": "8.2.1",
-        "webpack": "5.109.2",
-        "css-loader": "7.1.4",
+        "vite": "8.4.4",
+        "webpack": "5.114.0",
+        "css-loader": "7.1.5",
         "style-loader": "4.0.0",
-        "next": "16.3.0",
-        "react": "19.2.0",
-        "react-dom": "19.2.0"
+        "next": "16.5.3",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
     }
 }
