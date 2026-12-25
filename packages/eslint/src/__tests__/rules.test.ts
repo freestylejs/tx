@@ -32,14 +32,14 @@ describe('the plugin', () => {
         const text = `${IMPORT}const a = 1\nconst b = 2\n`
         const analysis: LintAnalysis = {
             diagnostics: () => [
-                { code: 'TX1003', message: 'placed', start: 32, end: 43 },
+                { code: 'TX1003', message: 'placed', start: 38, end: 49 },
                 {
                     code: 'TX1504',
                     message: 'not a rule code',
                     start: 0,
                     end: 6,
                 },
-                { code: 'TX1004', message: 'computed', start: 44, end: 55 },
+                { code: 'TX1004', message: 'computed', start: 50, end: 61 },
             ],
         }
         const reported = lint('a.js', text, createPlugin(analysis))

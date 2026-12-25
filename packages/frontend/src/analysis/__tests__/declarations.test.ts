@@ -178,15 +178,15 @@ export const c = tx.create({ x: { gap: 'gap-1' } satisfies S }) as const
 })
 
 describe('the facade', () => {
-    test('is named tx from tailwind-x or an entry, under any local name', () => {
+    test('is named tx from @tailwind-x/core or an entry, under any local name', () => {
         const entry = analyze(
             "import { tx as t } from '@tailwind-x/core/entries/app'\nconst s = t.style({ padding: 'p-1' })\n"
         )
         expect(entry.facade).toEqual({
             specifier: '@tailwind-x/core/entries/app',
             locals: ['t'],
-            ranges: [[0, 48]],
-            references: [{ range: [59, 60], kind: 'owned' }],
+            ranges: [[0, 54]],
+            references: [{ range: [65, 66], kind: 'owned' }],
         })
         expect(entry.calls).toHaveLength(1)
     })
