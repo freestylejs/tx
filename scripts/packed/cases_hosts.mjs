@@ -6,6 +6,7 @@ import {
     mkdirSync,
     mkdtempSync,
     readFileSync,
+    renameSync,
     rmSync,
     writeFileSync,
 } from 'node:fs'
@@ -92,6 +93,14 @@ export async function nextCase(ctx, pm) {
         return record
     if (!addToolchain(record, pm, dir, ctx.tarballs, ['tailwindcss@^4']))
         return record
+    const oxide = path.join(dir, 'node_modules/@tailwindcss/oxide')
+    const aside = path.join(root, 'oxide-aside')
+    record.check('npm installed the peer @tailwindcss/oxide by itself', () => {
+        if (!existsSync(oxide)) throw new Error(`no ${oxide}`)
+        return 'node_modules/@tailwindcss/oxide'
+    })
+    // Set aside until the build without it has failed.
+    renameSync(oxide, aside)
     record.exec('tx init', pm.exec('tx', 'init'), { cwd: dir })
     record.check('init added .tx/env.d.ts to the wildcard tsconfig', () => {
         if (
@@ -121,14 +130,7 @@ export async function nextCase(ctx, pm) {
             .find((line) => line.includes('TX1405'))
             ?.trim()
     })
-    if (
-        !record.exec(
-            'npm add @tailwindcss/oxide',
-            pm.addDev(['@tailwindcss/oxide@^4']),
-            { cwd: dir }
-        ).ok
-    )
-        return record
+    renameSync(aside, oxide)
     rmSync(path.join(dir, '.next'), { recursive: true, force: true })
     if (
         !record.exec(
@@ -178,8 +180,9 @@ export async function nextCase(ctx, pm) {
 
 /**
  * Case 10: `tx init` in a bare directory with no `node_modules` above it and `NODE_PATH` unset, run from a tool
- * directory that holds only the tarballs: no provider is found; init keeps its scaffold, prints the honest failure
- * and the recovery, creates no `package.json`, and exits 0; `tx doctor` exits 1.
+ * directory that holds only the tarballs and the peers npm adds: the Tailwind beside the tool is not the project's, so
+ * init keeps its scaffold, prints the honest failure and the recovery, creates no `package.json`, and exits 0; `tx
+ * doctor` exits 1.
  */
 export function bareCase(ctx, pm) {
     const record = ctx.record(
@@ -194,7 +197,7 @@ export function bareCase(ctx, pm) {
         path.join(tool, 'package.json'),
         '{ "name": "b5-tool", "private": true, "type": "module" }\n'
     )
-    // Only the two tarballs (no tailwindcss) in a tool directory.
+    // Only the two tarballs are asked for in the tool directory; npm adds the peers, Tailwind included.
     if (!addToolchain(record, pm, tool, ctx.tarballs, [])) return record
     const bin = path.join(tool, 'node_modules/.bin/tx')
     const bare = bareDirectory(root)

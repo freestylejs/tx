@@ -1,10 +1,13 @@
-/** The support table `tx doctor` reports is the facade's optional peers: one authority, held here. */
+/**
+ * The facade's peers: the project's own Tailwind and Oxide are required, and the support table `tx doctor` reports is
+ * the optional ones (one authority, held here).
+ */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { SUPPORTED_HOSTS } from '@tailwind-x/model'
 import { expect, test } from 'vitest'
 
-test("the support table equals the facade's peerDependencies, name for name and range for range", () => {
+test('the required peers are Tailwind and Oxide 4.x; the support table equals the optional ones, name for name and range for range', () => {
     const manifest = JSON.parse(
         readFileSync(
             path.join(import.meta.dirname, '../../package.json'),
@@ -14,9 +17,14 @@ test("the support table equals the facade's peerDependencies, name for name and 
         peerDependencies: Record<string, string>
         peerDependenciesMeta: Record<string, { optional?: boolean }>
     }
-    expect(SUPPORTED_HOSTS.map((host) => [host.name, host.range.text])).toEqual(
-        Object.entries(manifest.peerDependencies)
+    const peers = Object.entries(manifest.peerDependencies)
+    const optional = ([name]: [string, string]) =>
+        manifest.peerDependenciesMeta[name]?.optional === true
+    expect(peers.filter((peer) => !optional(peer))).toEqual([
+        ['tailwindcss', '>=4.0.0 <5.0.0'],
+        ['@tailwindcss/oxide', '>=4.0.0 <5.0.0'],
+    ])
+    expect(peers.filter(optional)).toEqual(
+        SUPPORTED_HOSTS.map((host) => [host.name, host.range.text])
     )
-    for (const host of SUPPORTED_HOSTS)
-        expect(manifest.peerDependenciesMeta[host.name]?.optional).toBe(true)
 })

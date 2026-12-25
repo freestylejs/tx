@@ -5,7 +5,7 @@
 This page lists the public surface of `@tailwind-x/core` and `@tailwind-x/runtime`: every subpath, export and member. What
 it does not list is internal and may change in any release. Tests compare the lists below with the built packages.
 
-The ordinary application dependency is `@tailwind-x/core`, with `@tailwind-x/runtime` for the code it transforms. These are the only published packages; integrations use the subpaths below.
+The ordinary application dependency is `@tailwind-x/core`, with `@tailwind-x/runtime` for the code it transforms. These are the only published packages; integrations use the subpaths below. `tailwindcss` and `@tailwindcss/oxide` 4.x are required peer dependencies of `@tailwind-x/core`; `vite`, `webpack`, `next` and `eslint` are optional ones.
 
 ## 2. Package entry points
 
