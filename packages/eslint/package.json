@@ -36,6 +36,6 @@
     },
     "devDependencies": {
         "eslint": "9.39.5",
-        "vue-eslint-parser": "10.4.2"
+        "vue-eslint-parser": "10.5.1"
     }
 }
