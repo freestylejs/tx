@@ -60,7 +60,7 @@
         "@changesets/changelog-github": "2.0.1",
         "@changesets/cli": "3.2.0",
         "@freestylejs/config": "1.5.0",
-        "@types/node": "24.10.0",
+        "@types/node": "26.6.12",
         "@vitest/coverage-v8": "5.0.5",
         "husky": "9.1.7",
         "lint-staged": "16.2.6",
