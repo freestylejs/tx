@@ -1,7 +1,8 @@
 // The packed-consumer matrix (architecture §5, I16): pack the two published packages (`@tailwind-x/core` and
 // `@tailwind-x/runtime`), then, from those tarballs, run what users run on npm, pnpm and Bun (`scripts/packed/*`):
 // - `steps`: one fresh consumer per manager through `tx version`, the ESM entry, `tx build` and `vite build`, `tx
-//   prepare` and `tsc`, `@tailwind-x/core/session`, webpack, PostCSS and Next, the CLI, ESLint and the page in Chromium;
+//   prepare` and `tsc`, a library's emitted declarations, `@tailwind-x/core/session`, webpack, PostCSS and Next, the
+//   CLI, ESLint and the page in Chromium;
 // - `guard`: no packed manifest declares an install hook;
 // - consumer cases 1-3 (create-vite + `tx init` + `tsc -b && vite build`, per manager), 4 (fresh clone; npm, pnpm), 5
 //   (Docker layers), 6 (`--omit=dev`), 7 (Next.js), 8 (dev server first), 10 (bare directory), and T5.2 (Tailwind

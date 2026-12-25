@@ -44,7 +44,7 @@ import {
     tokenTheme,
 } from './support/fixtures.ts'
 import { COLOR_PATHS, TOKEN_SOURCES } from './support/token_entry.ts'
-import { facadeDeclarations } from './support/type_check.ts'
+import { facadeDeclarations, facadePaths } from './support/type_check.ts'
 import { tsgoCompletions } from './support/tsgo_completions.ts'
 
 type Kind = 'reference' | 'tokens'
@@ -219,7 +219,7 @@ function prepare(edge: Edge, kind: Kind): Prepared {
     const value = {
         project: {
             root,
-            paths: { '@tailwind-x/core': [facadeDeclarations()] },
+            paths: facadePaths(facadeDeclarations()),
             binding: path.join(root, '.tx/env.d.ts'),
         },
         summary,

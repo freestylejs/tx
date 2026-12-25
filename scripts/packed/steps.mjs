@@ -216,6 +216,78 @@ export class PackedSteps {
     }
 
     /**
+     * The declarations `tsc` emits for a library's exported styles, after `types`: with `.tx/env.d.ts` they name only
+     * the package's public paths and a consumer without `.tx/` reads them; without it every error is the one that says
+     * to run `tx prepare`, none that a type cannot be named.
+     */
+    declarations() {
+        const compilerOptions = {
+            strict: true,
+            declaration: true,
+            emitDeclarationOnly: true,
+            target: 'ES2022',
+            lib: ['ES2022', 'DOM'],
+            module: 'ESNext',
+            moduleResolution: 'bundler',
+            types: [],
+        }
+        const config = (extra) =>
+            `${JSON.stringify({ compilerOptions: { ...compilerOptions, ...extra.compilerOptions }, files: extra.files }, null, 4)}\n`
+        writeFiles(this.#dir, {
+            'library/styles.ts':
+                "import { tx } from '@tailwind-x/core'\n\nexport const styles = tx.create({ base: { padding: 'p-6' } })\nexport const button = tx.recipe({ base: styles.base, variants: { tone: { quiet: styles.base } } })\nexport const tokens = tx.defineTokens({ color: { brand: tx.token() } })\nexport const contract = tx.defineStyleContract('@acme/box', { keys: ['padding'] })\n",
+            'library/use.ts':
+                "import { tx } from '@tailwind-x/core'\nimport { styles } from './out/styles.js'\n\nexport const name: string = tx.className(styles.base)\n",
+            'tsconfig.library.json': config({
+                compilerOptions: { rootDir: 'library', outDir: 'library/out' },
+                files: ['.tx/env.d.ts', 'library/styles.ts'],
+            }),
+            'tsconfig.fresh.json': config({
+                compilerOptions: {
+                    rootDir: 'library',
+                    outDir: 'library/fresh',
+                },
+                files: ['library/styles.ts'],
+            }),
+            'tsconfig.use.json': config({
+                compilerOptions: { emitDeclarationOnly: false, noEmit: true },
+                files: ['library/use.ts'],
+            }),
+        })
+        const tsc = join(this.#dir, 'node_modules/.bin/tsc')
+        this.run(tsc, ['-p', 'tsconfig.library.json'])
+        const emitted = readFileSync(
+            join(this.#dir, 'library/out/styles.d.ts'),
+            'utf8'
+        )
+        const named = new Set(
+            [...emitted.matchAll(/import\("([^"]+)"\)/gu)].map(
+                (match) => match[1]
+            )
+        )
+        if (
+            [...named].toSorted().join() !==
+            '@tailwind-x/core,@tailwind-x/core/internal'
+        )
+            throw new Error(`the declarations name other modules\n${emitted}`)
+        this.run(tsc, ['-p', 'tsconfig.use.json'])
+        const fresh = this.spawn(tsc, ['-p', 'tsconfig.fresh.json'])
+        const errors = fresh.stdout
+            .split('\n')
+            .filter((line) => /error TS\d+/u.test(line))
+        if (
+            errors.length === 0 ||
+            errors.some(
+                (line) => !line.includes('__tx_types_missing__run_tx_prepare__')
+            )
+        )
+            throw new Error(
+                `before tx prepare, tsc does not name the remedy alone\n${fresh.stdout}`
+            )
+        return `a library's declarations name ${[...named].join(' and ')}; before tx prepare all ${errors.length} errors name the remedy`
+    }
+
+    /**
      * `@tailwind-x/core/session`: its declarations ship, and over the Vite app a tool's session starts, proposes an
      * unsaved edit whose CSS has the new class, routes its CSS as `cssRoutes` does, and reads the file's evidence,
      * all without writing the edit.
@@ -308,7 +380,7 @@ export class PackedSteps {
         return '@tailwind-x/core/webpack, @tailwind-x/core/postcss and @tailwind-x/core/next ok'
     }
 
-    /** The CLI dev loop: `@tailwind-x/core/cli`, a schema-valid `tx check --format json`, `tx explain`. */
+    /** The CLI dev loop: `tx check --format json`, valid against the schema the package exports, and `tx explain`. */
     async cli() {
         const { schemaErrors } = await import(
             new URL(
@@ -317,13 +389,11 @@ export class PackedSteps {
             ).href
         )
         const schema = JSON.parse(
-            readFileSync(
-                join(
-                    this.#dir,
-                    'node_modules/@tailwind-x/core/diagnostics.schema.json'
-                ),
-                'utf8'
-            )
+            this.run('node', [
+                '--input-type=module',
+                '-e',
+                "import schema from '@tailwind-x/core/diagnostics.schema.json' with { type: 'json' }; process.stdout.write(JSON.stringify(schema))",
+            ])
         )
         const checked = this.run(this.#tx(), ['check', '--format', 'json'])
         const document = JSON.parse(checked)
@@ -335,12 +405,7 @@ export class PackedSteps {
         const explained = this.run(this.#tx(), ['explain', 'TX1209'])
         if (!explained.startsWith('### TX1209: '))
             throw new Error(`tx explain TX1209 printed\n${explained}`)
-        this.run('node', [
-            '--input-type=module',
-            '-e',
-            "const cli = await import('@tailwind-x/core/cli'); if (typeof cli.runCli !== 'function') throw new Error('@tailwind-x/core/cli exports no runCli')",
-        ])
-        return '@tailwind-x/core/cli, tx check json (schema-valid) and tx explain ok'
+        return 'tx check json (valid against @tailwind-x/core/diagnostics.schema.json) and tx explain ok'
     }
 
     /** `@tailwind-x/core/eslint` under ESLint 9's flat config reports TX1003 for a `tx.style()` inside a function. */
@@ -435,6 +500,7 @@ export function stepsOf(steps, expected) {
         ['entry', () => steps.entry(expected)],
         ['vite', () => steps.viteApp()],
         ['types', () => steps.types()],
+        ['declarations', () => steps.declarations()],
         ['session', () => steps.session()],
         ['hosts', () => steps.hosts()],
         ['cli', () => steps.cli()],

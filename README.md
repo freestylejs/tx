@@ -126,12 +126,10 @@ Public subpaths include:
 - `@tailwind-x/core/postcss`
 - `@tailwind-x/core/webpack`
 - `@tailwind-x/core/next`
-- `@tailwind-x/core/cli`
 - `@tailwind-x/core/eslint`
-- `@tailwind-x/core/session`
 - `@tailwind-x/core/entries/<id>`
 
-Editors and custom hosts use `@tailwind-x/core/session` ([session reference](docs/reference/session.md)).
+Editors and custom hosts can use `@tailwind-x/core/session` ([session reference](docs/reference/session.md)), which is experimental: a minor release may change it.
 
 ## Examples
 

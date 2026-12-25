@@ -554,7 +554,8 @@ export class ContractRenderer {
             return `  readonly ${JSON.stringify(key)}: {\n${entries.join('\n')}\n  };`
         })
         return [
-            'import type { ProjectEntry, TxMemberRef, TxRawCandidate } from "@tailwind-x/core";',
+            'import type { TxMemberRef, TxRawCandidate } from "@tailwind-x/core";',
+            'import type { ProjectEntry } from "@tailwind-x/core/internal";',
             'import type { TxForm, TxImportantForm, TxVariantForm, TxArbitraryForm, TxPropertyForm } from "./forms.js";',
             ...imports
                 .filter(({ name }) => name !== 'Theme')

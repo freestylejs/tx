@@ -63,8 +63,8 @@ describe('package tokens in the schema', () => {
             [
                 '  readonly PackageTokens: {',
                 '    readonly "@acme/ui": {',
-                '      readonly "src/tokens.ts#uiTokens": { readonly "color": { readonly "brand": import("@tailwind-x/core").TxTokenSlot; readonly "brandSoft": import("@tailwind-x/core").TxTokenSlot; }; };',
-                '      readonly "uiTokens": { readonly "color": { readonly "brand": import("@tailwind-x/core").TxTokenSlot; readonly "brandSoft": import("@tailwind-x/core").TxTokenSlot; }; };',
+                '      readonly "src/tokens.ts#uiTokens": { readonly "color": { readonly "brand": import("@tailwind-x/core/internal").TxTokenSlot; readonly "brandSoft": import("@tailwind-x/core/internal").TxTokenSlot; }; };',
+                '      readonly "uiTokens": { readonly "color": { readonly "brand": import("@tailwind-x/core/internal").TxTokenSlot; readonly "brandSoft": import("@tailwind-x/core/internal").TxTokenSlot; }; };',
                 '    };',
                 '  };',
             ].join('\n')

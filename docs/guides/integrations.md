@@ -1,6 +1,6 @@
 # Integrations and generated output
 
-Every integration runs the same build session: it compiles your styles with the Tailwind installed in your project and publishes a complete result or none. Do not add Tailwind's own integration (`@tailwindcss/vite`, `@tailwindcss/postcss`) for the same CSS entry. Tools that need the session itself use the [session API](../reference/session.md).
+Every integration runs the same build session: it compiles your styles with the Tailwind installed in your project and publishes a complete result or none. Do not add Tailwind's own integration (`@tailwindcss/vite`, `@tailwindcss/postcss`) for the same CSS entry. Tools that need the session itself use the experimental [session API](../reference/session.md).
 
 ## Vite
 
@@ -161,7 +161,7 @@ First-contact mistakes are `TX` diagnostics that name their fix:
 
 - `line` prints one line per diagnostic in the form editors and compilers parse, `src/Button.tsx:4:13: error TX1209: paddng is not an authoring key`, followed by a `fix` line when there is a fix, then `tx: ok` or `tx: 2 errors, 0 warnings`.
 - A CSS error (`TX1402`) is located in the stylesheet Tailwind was reading, the entry or a file it imports, at the line your Tailwind names; an import, plugin or config file that does not load is located at the statement that brings it in; of several plugins, the one that fails is located, even when what it needs comes from another stylesheet. Tailwind before 4.2 names no line: the location is the file, and the fix says so.
-- For `check`, `build`, `prepare` and `package`, `json` prints one document that validates against `node_modules/@tailwind-x/core/diagnostics.schema.json`: every entry with its status, candidate count and projection mode, and every diagnostic with its code, location, fix and `explain` command. Doctor and inspection commands print their own command-specific JSON documents. Paths are project-relative.
+- For `check`, `build`, `prepare` and `package`, `json` prints one document that validates against `@tailwind-x/core/diagnostics.schema.json`: every entry with its status, candidate count and projection mode, and every diagnostic with its code, location, fix and `explain` command. Doctor and inspection commands print their own command-specific JSON documents. Paths are project-relative.
 
 The exit code is 0 without errors (warnings do not fail a run), 1 with an error, and 2 for a command line tx refuses, such as an unknown flag.
 
@@ -217,7 +217,7 @@ The default generated root is `.tx/` (`typegen.output`), and every generated fil
 Generated files are compiler artifacts:
 
 - do not hand-edit generated declarations or store records;
-- consume `@tailwind-x/core/session` for tooling, rather than private store paths;
+- build tools on the experimental `@tailwind-x/core/session`, rather than on private store paths;
 - do not use generated hashes or descriptors as public API arguments;
 - ignore `.tx/` (`/.tx/` in `.gitignore`); the knowledge store is already inside `node_modules/`;
 - publish a library through the out-dirs `package` names ([library reference](../reference/packages.md)).

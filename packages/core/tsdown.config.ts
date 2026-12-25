@@ -12,10 +12,10 @@ export default defineConfig({
     // `child/main` is the user-code host child: the bundled client spawns dist/child/main.js next to it.
     entry: {
         index: 'src/index.ts',
-        cli: 'src/cli.ts',
         config: 'src/config.ts',
         entries: 'src/entries.ts',
         eslint: 'src/eslint.ts',
+        internal: 'src/internal.ts',
         vite: 'src/vite.ts',
         webpack: 'src/webpack.ts',
         next: 'src/next.ts',
@@ -29,6 +29,13 @@ export default defineConfig({
     },
     format: ['esm'],
     dts: { generator: 'tsgo', tsconfig: './tsconfig.build.json' },
+    // TypeScript names a type in a declaration it emits only through a module of its program. A project without `.tx/`
+    // reaches `/internal` through the root alone, so the root's declarations load it: else its first errors are
+    // "cannot be named", not the one that says to run `tx prepare`.
+    footer: ({ fileName }) =>
+        fileName === 'index.d.ts'
+            ? 'export type {} from "./internal.js";'
+            : undefined,
     fixedExtension: false,
     sourcemap: false,
     target: 'node22',

@@ -258,7 +258,7 @@ Dependencies point down. Each package has one responsibility and is the single w
 | `@tailwind-x/hosts` | Vite live and Frame, webpack, Next, PostCSS | host-native state only | builds its own engine |
 | `@tailwind-x/cli` | commands, reports, the TUI | exit codes, output formats | — |
 | `@tailwind-x/eslint` | the lint rule | — | — |
-| `@tailwind-x/core` (published) | public types and subpaths; bundles every private package | hand-written public types | — |
+| `@tailwind-x/core` (published) | public types and subpaths, the generated files' types under `/internal`; bundles every private package | hand-written public types | — |
 | `@tailwind-x/testkit` (private) | recorded evidence, `RecordedTailwindHost`, edge installs, fixtures, browser and packed-consumer harnesses | — | is a dependency of anything published |
 
 The table is code: `packages/testkit/src/workspace.ts`, enforced by a layout test. Further enforcement:
@@ -461,7 +461,7 @@ when an apply fails without committing.
    linker. Cells are typed, with one codec that writes the residual ABI's strings.
 3. **`ModuleAnalysis`** (`frontend`): ordered writes with source ranges, independent of the parser.
 4. **`EntryProgram`** (`compiler`): the input of the emitters and typegen.
-5. **Session API and extension ports** (`@tailwind-x/core/session`): helpers (`createDevelopmentBuildSession`,
+5. **Session API and extension ports** (`@tailwind-x/core/session`, experimental): helpers (`createDevelopmentBuildSession`,
    `buildProjectOnce`, `cssRoutes`, `fileEvidence`, `formatDiagnostics`) and session methods (`start`, `apply`,
    `propose`, `evidence`, `candidates` — `TxCandidateQuery` across `validate`, `classify`, `order`, `facts`, `rules` —
    `catalogue`, `reachableCss`, `rejectedFiles`, `diagnose`, `current`, `css`, `transform`, `dispose`).

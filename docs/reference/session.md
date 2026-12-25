@@ -1,5 +1,9 @@
 # Session reference
 
+> **Experimental.** A minor release may change this API, and the changelog names each change. Pin the exact version of
+> `@tailwind-x/core` in a tool built on it. Applications do not need it: the [integrations](../guides/integrations.md) and
+> the `tx` command are the stable interface.
+
 `@tailwind-x/core/session` is the session API for tools: editors, visual editors, agents, preview tools and custom hosts. It
 exports `createDevelopmentBuildSession`, `buildProjectOnce`, `cssRoutes`, `fileEvidence` and `formatDiagnostics`, and the
 `Tx*` contract types; the exact export list is in [public-api.md §11](public-api.md#11-package-and-host-integration-surfaces).

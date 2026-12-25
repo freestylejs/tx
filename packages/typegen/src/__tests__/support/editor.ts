@@ -267,7 +267,7 @@ export function tsgoTypes(
     writeFileSync(path.join(project.root, REQUEST_FILE), checked)
     writeFileSync(
         path.join(project.root, FLOOR),
-        'declare module "@tailwind-x/core" {\n  interface Project {\n    readonly schema: import("@tailwind-x/core").DefaultTxSchema;\n    readonly entryId: "app";\n  }\n}\nexport {};\n'
+        'declare module "@tailwind-x/core/internal" {\n  interface Project {\n    readonly schema: import("@tailwind-x/core/internal").DefaultTxSchema;\n    readonly entryId: "app";\n  }\n}\nexport {};\n'
     )
     const count = (binding: string) => {
         const config = `tsconfig.${path.basename(binding, '.d.ts')}.json`

@@ -13,10 +13,11 @@ The `@tailwind-x/core` subpaths are:
 
 <!-- tailwind-x-package-subpaths:start -->
 - `.`
-- `./cli`
 - `./config`
+- `./diagnostics.schema.json`
 - `./entries/*`
 - `./eslint`
+- `./internal`
 - `./next`
 - `./postcss`
 - `./session`
@@ -26,17 +27,9 @@ The `@tailwind-x/core` subpaths are:
 
 ## 3. Root module exports
 
-The `@tailwind-x/core` root declares these 59 symbols:
+The `@tailwind-x/core` root declares these 45 symbols:
 
 <!-- tailwind-x-module-exports:start -->
-- `DefaultTxSchema`
-- `NormalizeStyleContractPolicy`
-- `Project`
-- `ProjectEntries`
-- `ProjectEntry`
-- `ProjectSchema`
-- `ProjectStyleNode`
-- `StaticNonEmptyLiteral`
 - `TxAnimationResource`
 - `TxApi`
 - `TxCompleteThemeValues`
@@ -46,14 +39,12 @@ The `@tailwind-x/core` root declares these 59 symbols:
 - `TxCssExpression`
 - `TxCubicBezierValue`
 - `TxEmptyRecipeChoice`
-- `TxEntrySlot`
 - `TxFontFamilyValue`
 - `TxInferable`
 - `TxMemberRef`
 - `TxNativeRef`
 - `TxOneOrMany`
 - `TxPackageTokenContract`
-- `TxPackageTokenShapes`
 - `TxRawCandidate`
 - `TxRecipe`
 - `TxRecipeChoice`
@@ -62,7 +53,6 @@ The `@tailwind-x/core` root declares these 59 symbols:
 - `TxRecipeVariants`
 - `TxResolvableInput`
 - `TxResolvedProps`
-- `TxSchema`
 - `TxShadowValue`
 - `TxSlotRecipe`
 - `TxSlotRecipeConfig`
@@ -80,13 +70,10 @@ The `@tailwind-x/core` root declares these 59 symbols:
 - `TxTokenMetadata`
 - `TxTokenRef`
 - `TxTokenReferences`
-- `TxTokenSlot`
-- `TxTokenTree`
 - `TxVariable`
 - `TxVariableBinding`
 - `TxVariableRef`
 - `TxVariantKey`
-- `__tx_types_missing__run_tx_prepare__`
 - `tx`
 <!-- tailwind-x-module-exports:end -->
 
@@ -96,7 +83,7 @@ The executable root module exports exactly one runtime value:
 - `tx`
 <!-- tailwind-x-runtime-exports:end -->
 
-Of the 59 declaration symbols, 14 are **typegen support** symbols used by `.tx/types/` module augmentation (`tx prepare`) rather than direct user authoring: `DefaultTxSchema`, `NormalizeStyleContractPolicy`, `Project`, `ProjectEntries`, `ProjectEntry`, `ProjectSchema`, `ProjectStyleNode`, `StaticNonEmptyLiteral`, `TxEntrySlot`, `TxPackageTokenShapes`, `TxSchema`, `TxTokenSlot`, `TxTokenTree`, and `__tx_types_missing__run_tx_prepare__`.
+Declarations only the generated `.tx/` files and emitted library declarations name, such as `ProjectEntry`, are in [`@tailwind-x/core/internal`](#115-tailwind-xcoreinternal), not here.
 
 Types, interfaces and namespaces exist only in the declarations; the runtime exports are the values listed above.
 
@@ -271,7 +258,7 @@ The public facade subpaths route to separately built integration packages. Vite,
 - `TxPostcssOptions`
 <!-- tailwind-x-postcss-exports:end -->
 
-`@tailwind-x/core/session` is the session API for tools (editors, visual editors, agents, custom hosts; [session reference](session.md)). Its 5 runtime helpers are `createDevelopmentBuildSession`, `buildProjectOnce`, `cssRoutes`, `fileEvidence`, and `formatDiagnostics`; the rest are the session contract types. `TxDevelopmentBuildSession` exposes `start()`, `apply()`, `propose()`, `evidence()`, `candidates()` (taking `TxCandidateQuery`), `catalogue()`, `reachableCss()`, `rejectedFiles()`, `diagnose()`, `current()`, `css()`, `transform()`, and `dispose()`. `TxCandidateClassification.omitted` is a frozen `readonly TxOmittedDeclaration[]` when `css` is non-null; each entry's `reason` uses the closed `TxOmissionReason` union. `TxCandidateRules.css` is Tailwind's complete matching printed rule nodes and wrappers, sliced from the committed sheet for used candidates or, for the others, a query compiler of that call alone on the unchanged stylesheet, built with the current committed input and the call's candidates and then released; an answer depends on the call's other candidates only through that sheet, its shared nodes and the custom properties keyframes resolve through, never on earlier calls. Matching authored rules and shared selector nodes are included; unrelated shared root registrations and defaults are excluded ([session reference](session.md#f-candidate-and-catalogue-queries) F). The retained build compiler is unaffected.
+`@tailwind-x/core/session` is the session API for tools (editors, visual editors, agents, custom hosts; [session reference](session.md)). It is **experimental** (§12). Its 5 runtime helpers are `createDevelopmentBuildSession`, `buildProjectOnce`, `cssRoutes`, `fileEvidence`, and `formatDiagnostics`; the rest are the session contract types. `TxDevelopmentBuildSession` exposes `start()`, `apply()`, `propose()`, `evidence()`, `candidates()` (taking `TxCandidateQuery`), `catalogue()`, `reachableCss()`, `rejectedFiles()`, `diagnose()`, `current()`, `css()`, `transform()`, and `dispose()`. `TxCandidateClassification.omitted` is a frozen `readonly TxOmittedDeclaration[]` when `css` is non-null; each entry's `reason` uses the closed `TxOmissionReason` union. `TxCandidateRules.css` is Tailwind's complete matching printed rule nodes and wrappers, sliced from the committed sheet for used candidates or, for the others, a query compiler of that call alone on the unchanged stylesheet, built with the current committed input and the call's candidates and then released; an answer depends on the call's other candidates only through that sheet, its shared nodes and the custom properties keyframes resolve through, never on earlier calls. Matching authored rules and shared selector nodes are included; unrelated shared root registrations and defaults are excluded ([session reference](session.md#f-candidate-and-catalogue-queries) F). The retained build compiler is unaffected.
 
 <!-- tailwind-x-session-exports:start -->
 - `buildProjectOnce`
@@ -334,11 +321,9 @@ The public facade subpaths route to separately built integration packages. Vite,
 
 Exports `defineConfig` (runtime identity helper) and the 16 configuration types: `TxBuildConfig`, `TxConfig`, `TxConfigInput`, `TxDynamicValuesConfig`, `TxEntryConfig`, `TxEntryInput`, `TxPackageConfig`, `TxPackageSigningKeyConfig`, `TxPackagesPolicyConfig`, `TxPackageTrustPolicy`, `TxPresetInput`, `TxProjectConfig`, `TxSharedConfig`, `TxStrictConfig`, `TxTrustConfig`, and `TxTypegenConfig`.
 
-### 11.2 `@tailwind-x/core/cli` and `bin: tx`
+### 11.2 The `tx` command
 
-`@tailwind-x/core/cli` exports the programmatic CLI entry point (`runCli`, `processIo`) and its option/IO/exit types (`TxCliOptions`, `CliIo`, `CliExit`).
-
-The `tx` executable (`bin.tx`) dispatches the following commands: `version`, `init`, `prepare`, `build`, `check` (with `--watch`), `doctor`, `inspect` (`inspect token`, `inspect theme`), `explain`, and `package` (with `--watch`).
+The `tx` executable (`bin.tx`) dispatches the following commands: `version`, `init`, `prepare`, `build`, `check` (with `--watch`), `doctor`, `inspect` (`inspect token`, `inspect theme`), `explain`, and `package` (with `--watch`). A tool that runs it as a process reads its [JSON reports](../guides/integrations.md#output-formats), whose schema is `@tailwind-x/core/diagnostics.schema.json`; the package exports no function that runs it in process.
 
 ### 11.3 `@tailwind-x/core/eslint`
 
@@ -348,7 +333,28 @@ Exports `default` (the ESLint plugin object), `configs` (`recommended`, ESLint f
 
 Per-entry authoring facades (`@tailwind-x/core/entries/<id>`). The runtime export is a `tx` placeholder that throws `TX1804` if loaded without the TX build integration; entry-scoped types come from `.tx/types/entries.d.ts` generated by `tx prepare`.
 
-### 11.5 `@tailwind-x/runtime`
+### 11.5 `@tailwind-x/core/internal`
+
+The types behind the public ones; it has no runtime export. The files `tx prepare` writes under `.tx/` import them, and TypeScript names them in the declarations of a library that exports TX styles. Do not import them in your own sources.
+
+<!-- tailwind-x-internal-exports:start -->
+- `DefaultTxSchema`
+- `NormalizeStyleContractPolicy`
+- `Project`
+- `ProjectEntries`
+- `ProjectEntry`
+- `ProjectSchema`
+- `ProjectStyleNode`
+- `StaticNonEmptyLiteral`
+- `TxEntrySlot`
+- `TxPackageTokenShapes`
+- `TxSchema`
+- `TxTokenSlot`
+- `TxTokenTree`
+- `__tx_types_missing__run_tx_prepare__`
+<!-- tailwind-x-internal-exports:end -->
+
+### 11.6 `@tailwind-x/runtime`
 
 `@tailwind-x/runtime` publishes three public subpath entry points plus `./internal`:
 
@@ -364,4 +370,10 @@ Every other `@tailwind-x/*` workspace is private and is never a dependency of an
 
 ## 12. Compatibility
 
-Both packages follow semantic versioning for what this page lists. Artifact layouts, manifests, generated hashes and other internal identities are not part of it. An unsupported call fails with a TX diagnostic: the error carries `code` (equal to `diagnostic.code`), `diagnostics` and a message that starts with `TX####:`.
+Both packages follow semantic versioning for what this page lists, with these exceptions:
+
+- **`@tailwind-x/core/session` is experimental**, and so is `tailwindXFrame` of `@tailwind-x/core/vite`, which serves its proposals: a minor release may change them, and the changelog names each change. A tool built on them pins the exact version.
+- **`@tailwind-x/core/internal`**: its names resolve for a whole major version, so a published library's declarations keep working; what they contain may change in any release.
+- **`@tailwind-x/runtime/internal`** may change in any release.
+
+Artifact layouts, manifests, generated hashes and other internal identities are not part of it. An unsupported call fails with a TX diagnostic: the error carries `code` (equal to `diagnostic.code`), `diagnostics` and a message that starts with `TX####:`.

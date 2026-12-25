@@ -28,7 +28,7 @@ New here? Read [getting started](getting-started.md), then the [task guides](#gu
 - [Diagnostics](reference/diagnostics.md): every TX code, its causes and its fix.
 - [Public API](reference/public-api.md): the package subpaths and their exports.
 - [Libraries](reference/packages.md): what `tx package` writes, and how an application links it.
-- [Session API](reference/session.md): for editors, preview tools and custom hosts.
+- [Session API](reference/session.md) (experimental): for editors, preview tools and custom hosts.
 
 ## Contributing
 

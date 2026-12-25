@@ -265,7 +265,7 @@ describe('the entry layer', () => {
             '  readonly ThemeNamespaceCapabilities: GeneratedThemeNamespaceCapabilities;'
         )
         expect(schema).toContain(
-            'type Entry = import("@tailwind-x/core").TxEntrySlot<"app">;'
+            'type Entry = import("@tailwind-x/core/internal").TxEntrySlot<"app">;'
         )
         expect(schema).toContain('export interface GeneratedStyleProperties {')
         expect(schema).toContain(
@@ -300,7 +300,7 @@ describe('the entry layer', () => {
             [
                 GENERATED_BANNER,
                 '/// <reference path="./types/entries.d.ts" />',
-                'declare module "@tailwind-x/core" {',
+                'declare module "@tailwind-x/core/internal" {',
                 '  interface Project {',
                 '    readonly schema: import("./types/app/schema.js").GeneratedSchema;',
                 '    readonly entryId: "app";',
@@ -340,7 +340,7 @@ describe('the entry layer', () => {
             'declare module "@tailwind-x/core/entries/admin" {'
         )
         expect(entries).toContain(
-            '    import("@tailwind-x/core").TxEntrySlot<"app">'
+            '    import("@tailwind-x/core/internal").TxEntrySlot<"app">'
         )
     })
 })

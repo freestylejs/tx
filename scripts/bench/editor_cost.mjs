@@ -16,7 +16,9 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const support = path.join(here, '../../packages/typegen/src/__tests__/support')
 const editor = await import(path.join(support, 'editor.ts'))
-const { facadeDeclarations } = await import(path.join(support, 'type_check.ts'))
+const { facadeDeclarations, facadePaths } = await import(
+    path.join(support, 'type_check.ts')
+)
 
 const [root, facade, runsText = '7', tokens] = process.argv.slice(2)
 if (root === undefined || facade === undefined) {
@@ -28,11 +30,9 @@ if (root === undefined || facade === undefined) {
 const runs = Number(runsText)
 const project = {
     root: path.resolve(root),
-    paths: {
-        '@tailwind-x/core': [
-            facade === 'emit' ? facadeDeclarations() : path.resolve(facade),
-        ],
-    },
+    paths: facadePaths(
+        facade === 'emit' ? facadeDeclarations() : path.resolve(facade)
+    ),
     binding: path.join(path.resolve(root), '.tx/env.d.ts'),
 }
 const requests = [

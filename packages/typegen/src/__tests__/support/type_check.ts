@@ -26,6 +26,17 @@ export const FACADE = path.resolve(
     '../../../../core/src/index.ts'
 )
 
+/** The `paths` of a facade given by its root module: `@tailwind-x/core`, and the `/internal` its generated files name. */
+export const facadePaths = (root: string): Record<string, string[]> => ({
+    '@tailwind-x/core': [root],
+    '@tailwind-x/core/internal': [
+        path.join(
+            path.dirname(root),
+            path.basename(root).replace('index', 'internal')
+        ),
+    ],
+})
+
 export interface CheckedProgram {
     readonly diagnostics: readonly string[]
 }
@@ -53,7 +64,7 @@ export function checkOptions(exact = false) {
         allowImportingTsExtensions: true,
         customConditions: ['@tailwind-x/source'],
         types: [] as string[],
-        paths: { '@tailwind-x/core': [FACADE] },
+        paths: facadePaths(FACADE),
     }
 }
 
@@ -79,7 +90,9 @@ export function facadeDeclarations(): string {
         },
         out
     )
-    const emitted = ts.createProgram([FACADE], options).emit()
+    const emitted = ts
+        .createProgram(Object.values(facadePaths(FACADE)).flat(), options)
+        .emit()
     if (emitted.emitSkipped)
         throw new Error('the facade declarations were not emitted')
     declarations = path.join(out, 'index.d.ts')

@@ -229,7 +229,8 @@ export class ThemeRenderer {
                 `  readonly ${JSON.stringify(group)}: GeneratedCapability<${JSON.stringify(namespace.exposure)}, ${JSON.stringify(valueKindOf(namespace.exposure, namespace.keys))}>;`
         )
         return [
-            'import type { ProjectEntry, TxNativeRef, TxTokenRef } from "@tailwind-x/core";',
+            'import type { TxNativeRef, TxTokenRef } from "@tailwind-x/core";',
+            'import type { ProjectEntry } from "@tailwind-x/core/internal";',
             '',
             ...this.#documented(
                 `The theme namespaces a Token Contract may name, as ${code('tx.defineTokens')} groups: how each is projected (a runtime one takes \`[light, dark]\`) and what its values are. Keyed by namespace and read one key at a time; no union of the names is built.`

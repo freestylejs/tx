@@ -45,11 +45,6 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
-        "./cli": {
-            "@tailwind-x/source": "./src/cli.ts",
-            "types": "./dist/cli.d.ts",
-            "default": "./dist/cli.js"
-        },
         "./config": {
             "@tailwind-x/source": "./src/config.ts",
             "types": "./dist/config.d.ts",
@@ -90,6 +85,12 @@
             "types": "./dist/session.d.ts",
             "default": "./dist/session.js"
         },
+        "./internal": {
+            "@tailwind-x/source": "./src/internal.ts",
+            "types": "./dist/internal.d.ts",
+            "default": "./dist/internal.js"
+        },
+        "./diagnostics.schema.json": "./diagnostics.schema.json",
         "./package.json": "./package.json"
     },
     "scripts": {

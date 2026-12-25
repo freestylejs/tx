@@ -331,7 +331,7 @@ function schemaFile(
 ): string {
     const file = (name: string) =>
         JSON.stringify(`../catalogue/${catalogue.id}/${name}`)
-    const slot = `import("@tailwind-x/core").TxEntrySlot<${JSON.stringify(entry)}>`
+    const slot = `import("@tailwind-x/core/internal").TxEntrySlot<${JSON.stringify(entry)}>`
     return [
         'import type { TxMemberRef, TxOneOrMany, TxRawCandidate, TxVariableRef } from "@tailwind-x/core";',
         `import type { GeneratedDynamicKeys, GeneratedKnownVariants, GeneratedUnclassifiedUtilities, GeneratedUnclassifiedUtilityForms } from ${file('properties.js')};`,
@@ -382,7 +382,7 @@ function entriesFile(ids: readonly string[]): string {
                 `declare module ${JSON.stringify(`@tailwind-x/core/entries/${id}`)} {`,
                 '  export const tx: import("@tailwind-x/core").TxApi<',
                 `    import(${JSON.stringify(`./${id}/schema.js`)}).GeneratedSchema,`,
-                `    import("@tailwind-x/core").TxEntrySlot<${JSON.stringify(id)}>`,
+                `    import("@tailwind-x/core/internal").TxEntrySlot<${JSON.stringify(id)}>`,
                 '  >;',
                 '  /** The types of the root `tx` namespace: `tx.Infer<typeof recipe>`, `tx.Infer<typeof contract>`. */',
                 '  export namespace tx {',
@@ -399,7 +399,7 @@ function tokenTreeType(group: PortableTokenGroup): string {
     return `{ ${group.entries
         .map(
             (entry) =>
-                `readonly ${JSON.stringify(entry.name)}: ${entry.value.kind === 'group' ? tokenTreeType(entry.value) : 'import("@tailwind-x/core").TxTokenSlot'};`
+                `readonly ${JSON.stringify(entry.name)}: ${entry.value.kind === 'group' ? tokenTreeType(entry.value) : 'import("@tailwind-x/core/internal").TxTokenSlot'};`
         )
         .join(' ')} }`
 }
@@ -429,8 +429,9 @@ function schemaOf(id: string): string {
 }
 
 /**
- * The project's entry point. `@tailwind-x/core` is typed for the default entry once its types exist; until then (an
- * `--entry` selection without it) the root import keeps the unprepared marker.
+ * The project's entry point: it fills in `Project` and `ProjectEntries` of `@tailwind-x/core/internal`, which
+ * `@tailwind-x/core` reads. The root import is typed for the default entry once its types exist; until then (an
+ * `--entry` selection without it) it keeps the unprepared marker.
  */
 function envFile(
     defaultEntry: string,
@@ -450,7 +451,7 @@ function envFile(
         : []
     return [
         '/// <reference path="./types/entries.d.ts" />',
-        'declare module "@tailwind-x/core" {',
+        'declare module "@tailwind-x/core/internal" {',
         ...project,
         '  interface ProjectEntries {',
         ...entries.map(

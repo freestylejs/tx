@@ -37,7 +37,12 @@ const OPTIONS: ts.CompilerOptions = {
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     allowImportingTsExtensions: true,
     types: [],
-    paths: { '@tailwind-x/core': [FACADE] },
+    paths: {
+        '@tailwind-x/core': [FACADE],
+        '@tailwind-x/core/internal': [
+            path.join(path.dirname(FACADE), 'internal.ts'),
+        ],
+    },
 }
 
 function exactLiterals(type: ts.Type, out: Set<string>): void {

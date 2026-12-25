@@ -2,7 +2,7 @@
  * `@tailwind-x/core/session` (architecture §10.5): the session API for tools — editors, visual editors, agents and custom hosts.
  * `createDevelopmentBuildSession` and `buildProjectOnce` run the build, `cssRoutes` and `fileEvidence` read a
  * revision, `formatDiagnostics` prints a failure with its code frames, and the `Tx*` types are the contract. The
- * engine behind them stays internal.
+ * engine behind them stays internal. Experimental: a minor release may change it (public-api §12).
  */
 export {
     buildProjectOnce,

@@ -1,21 +1,11 @@
 /**
  * The `@tailwind-x/core` root (docs/reference/public-api.md §3): the hand-written public types and the authoring `tx`
- * value. A project's own schema reaches these types through the `.tx/env.d.ts` that `tx prepare` writes.
+ * value. A project's own schema reaches these types through the `.tx/env.d.ts` that `tx prepare` writes; the types only
+ * such generated files name are in `./internal.ts`.
  */
 export { tx } from './authoring.ts'
 export type { TxApi, TxCssApi } from './types/api.ts'
-export type {
-    __tx_types_missing__run_tx_prepare__,
-    DefaultTxSchema,
-    Project,
-    ProjectEntries,
-    ProjectEntry,
-    ProjectSchema,
-    TxThemeMode,
-    TxEntrySlot,
-    TxResolvedProps,
-    TxSchema,
-} from './types/project.ts'
+export type { TxThemeMode, TxResolvedProps } from './types/project.ts'
 export type {
     TxEmptyRecipeChoice,
     TxRecipe,
@@ -29,9 +19,6 @@ export type {
     TxSlotRecipeVariants,
 } from './types/recipes.ts'
 export type {
-    NormalizeStyleContractPolicy,
-    ProjectStyleNode,
-    StaticNonEmptyLiteral,
     TxComposableInput,
     TxInferable,
     TxResolvableInput,
@@ -49,7 +36,6 @@ export type {
     TxNativeRef,
     TxOneOrMany,
     TxPackageTokenContract,
-    TxPackageTokenShapes,
     TxRawCandidate,
     TxShadowValue,
     TxStyleHandle,
@@ -61,8 +47,6 @@ export type {
     TxTokenMetadata,
     TxTokenRef,
     TxTokenReferences,
-    TxTokenSlot,
-    TxTokenTree,
     TxVariable,
     TxVariableBinding,
     TxVariableRef,

@@ -1,6 +1,7 @@
 /**
- * The `@tailwind-x/core` root surface (docs/reference/public-api.md §3): the declarations export exactly the documented
- * symbols, and the module exports exactly one runtime value, `tx`, whose calls are markers or fail closed.
+ * The `@tailwind-x/core` root surface (docs/reference/public-api.md §3) and `@tailwind-x/core/internal` (§11.5): the
+ * declarations export exactly the documented symbols and share none; the root exports exactly one runtime value, `tx`,
+ * whose calls are markers or fail closed, and `/internal` exports none.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
 import { expect, test } from 'vitest'
 import * as root from '../index.ts'
+import * as internal from '../internal.ts'
 import { tx as entryTx } from '../entries.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -28,8 +30,10 @@ test(
     'the declarations export exactly the documented symbols',
     { timeout: 60_000 },
     () => {
-        const file = path.join(here, '../index.ts')
-        const program = ts.createProgram([file], {
+        const files = ['index', 'internal'].map((name) =>
+            path.join(here, `../${name}.ts`)
+        )
+        const program = ts.createProgram(files, {
             noEmit: true,
             module: ts.ModuleKind.ESNext,
             moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -38,20 +42,27 @@ test(
             types: [],
         })
         const checker = program.getTypeChecker()
-        const module = checker.getSymbolAtLocation(
-            program.getSourceFile(file)!
-        )!
-        const exported = checker
-            .getExportsOfModule(module)
-            .map((symbol) => symbol.name)
-        expect(exported.toSorted()).toEqual(
+        const [exported, behind] = files.map((file) =>
+            checker
+                .getExportsOfModule(
+                    checker.getSymbolAtLocation(program.getSourceFile(file)!)!
+                )
+                .map((symbol) => symbol.name)
+                .toSorted()
+        ) as [string[], string[]]
+        expect(exported).toEqual(
             documented('tailwind-x-module-exports').toSorted()
         )
+        expect(behind).toEqual(
+            documented('tailwind-x-internal-exports').toSorted()
+        )
+        expect(behind.filter((name) => exported.includes(name))).toEqual([])
     }
 )
 
-test('the module exports one runtime value, tx', () => {
+test('the root exports one runtime value, tx; /internal exports none', () => {
     expect(Object.keys(root)).toEqual(documented('tailwind-x-runtime-exports'))
+    expect(Object.keys(internal)).toEqual([])
 })
 
 test('untransformed code: declarations are inert markers, outputs fail closed with TX1003', () => {

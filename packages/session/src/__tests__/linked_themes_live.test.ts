@@ -213,7 +213,12 @@ function typeCheck(root: string, cases: Record<string, string>): string[] {
             moduleResolution: ts.ModuleResolutionKind.Bundler,
             allowImportingTsExtensions: true,
             types: [],
-            paths: { '@tailwind-x/core': [FACADE] },
+            paths: {
+                '@tailwind-x/core': [FACADE],
+                '@tailwind-x/core/internal': [
+                    path.join(path.dirname(FACADE), 'internal.ts'),
+                ],
+            },
         }
     )
     return ts.getPreEmitDiagnostics(program).map((diagnostic) => {
