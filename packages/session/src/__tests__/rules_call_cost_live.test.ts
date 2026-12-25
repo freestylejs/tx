@@ -46,11 +46,6 @@ async function open(edge: Edge) {
     return session
 }
 
-function median(values: readonly number[]): number {
-    const sorted = [...values].sort((left, right) => left - right)
-    return sorted[Math.floor(sorted.length / 2)] ?? 0
-}
-
 describe.each(EDGES)('the cost of one rules call on Tailwind %s', (edge) => {
     test(
         'one new candidate after a whole-catalogue call costs at most twice one before it, plain and themed',
@@ -71,23 +66,25 @@ describe.each(EDGES)('the cost of one rules call on Tailwind %s', (edge) => {
                     assert.match(answer.results.rules[0]?.css ?? '', /padding/u)
                     return ms
                 }
-                const five = async (entry: string): Promise<number> => {
+                // The fastest of thirty calls: a pause of the machine slows only some of them, a cost kept from an
+                // earlier call slows every one.
+                const fastest = async (entry: string): Promise<number> => {
                     const times: number[] = []
-                    for (let count = 0; count < 5; count++)
+                    for (let count = 0; count < 30; count++)
                         times.push(await single(entry))
-                    return median(times)
+                    return Math.min(...times)
                 }
                 const failures: string[] = []
                 for (const entry of ['plain', 'themed']) {
                     await single(entry)
-                    const before = await five(entry)
+                    const before = await fastest(entry)
                     const names = (await session.catalogue(entry)).classes
                     assert.ok(names.length > 10_000)
                     await session.candidates(entry, {
                         kinds: ['rules'],
                         candidates: names,
                     })
-                    const after = await five(entry)
+                    const after = await fastest(entry)
                     process.stdout.write(
                         `rules-call-cost ${JSON.stringify({ edge, entry, classes: names.length, beforeMs: Math.round(before * 10) / 10, afterMs: Math.round(after * 10) / 10 })}\n`
                     )
