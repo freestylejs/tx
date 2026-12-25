@@ -253,6 +253,10 @@ test('caught cleanup rollback restores referenced payloads before the atomic old
     await publish(generation('1.0.0', 'p-4'))
     const directory = path.join(root, 'dist/tx')
     fs.writeFileSync(path.join(directory, 'app.modules/stale.txm'), 'stale')
+    // A whole second: Node.js 22 writes a file's times back only to the microsecond.
+    const aged = new Date('2021-06-01T00:00:00Z')
+    for (const file of snapshot(directory).keys())
+        fs.utimesSync(path.join(directory, file), aged, aged)
     const before = snapshot(directory)
     const old = index()
     const next = generation('2.0.0', 'p-8')

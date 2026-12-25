@@ -7,6 +7,9 @@ import { type Edge, edgeProject } from '@tailwind-x/testkit'
 import { describe, test } from 'vitest'
 import { Session } from '../session.ts'
 
+/** A whole second: Node.js 22 writes a file's times back only to the microsecond. */
+const OLD = new Date('2021-06-01T00:00:00Z')
+
 const EDGES: readonly Edge[] = ['4.0.0', '4.3.5']
 const FILES = {
     'tx.config.ts': `export default { entries: {
@@ -54,6 +57,8 @@ for (const edge of EDGES)
                 })
                 try {
                     const before = await session.apply([])
+                    for (const name of ['app.css', 'admin.css'])
+                        fs.utimesSync(path.join(root, 'dist', name), OLD, OLD)
                     const disk = outputs(root)
                     const app = path.join(root, 'app.ts')
                     const admin = path.join(root, 'admin.ts')
