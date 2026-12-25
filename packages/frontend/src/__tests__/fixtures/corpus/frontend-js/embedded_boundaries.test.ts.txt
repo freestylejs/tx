@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+import {
+    assertNoTxOutsideRegions,
+    type EmbeddedScriptRegion,
+    findBraceExpressionRegions,
+} from '../src/embedded.js'
+
+function region(start: number, end: number): EmbeddedScriptRegion {
+    return { start, end, language: 'ts', label: `script-${start}-${end}` }
+}
+
+test('embedded guards distinguish a standalone facade binding from member execution', () => {
+    assert.doesNotThrow(() =>
+        assertNoTxOutsideRegions('tx; tx + ordinary', [], 'Reference.vue')
+    )
+    for (const source of ['tx.style({})', 'tx?.style({})', 'tx["style"]({})']) {
+        assert.throws(
+            () => assertNoTxOutsideRegions(source, [], 'Escaped.vue'),
+            /TX1504/u
+        )
+    }
+})
+
+test('embedded guards inspect only requested expression gaps and handle equal-start certified ranges', () => {
+    const source = 'ordinary;tx.style({});tail;tx.style({})'
+    const first = source.indexOf('tx.style')
+    const tail = source.indexOf('tail')
+    const last = source.lastIndexOf('tx.style')
+    const certified = [
+        region(last, source.length),
+        region(first, tail),
+        region(first, tail - 1),
+    ]
+    assert.doesNotThrow(() =>
+        assertNoTxOutsideRegions(source, certified, 'Owned.svelte')
+    )
+    assert.doesNotThrow(() =>
+        assertNoTxOutsideRegions(
+            source,
+            certified,
+            'Owned.svelte',
+            new Set(['tx']),
+            [
+                { start: 0, end: first },
+                { start: tail, end: last },
+            ]
+        )
+    )
+    assert.throws(
+        () =>
+            assertNoTxOutsideRegions(
+                source,
+                [region(first, tail)],
+                'Escaped.svelte'
+            ),
+        /TX1501/u
+    )
+})
+
+test('brace extraction preserves nested and quoted braces while excluding complete style ranges', () => {
+    const excluded = '{ tx.style({}) }'
+    const expression = '{({ value: "}", nested: { count: 1 } })}'
+    const source = `${excluded} plain ${expression} {unterminated`
+    const regions = findBraceExpressionRegions(source, [
+        { start: 0, end: excluded.length },
+        { start: 0, end: excluded.length - 1 },
+    ])
+    assert.deepEqual(
+        regions.map(({ start, end }) => source.slice(start, end)),
+        [expression]
+    )
+    assert.deepEqual(findBraceExpressionRegions('{unterminated'), [])
+    assert.deepEqual(findBraceExpressionRegions('plain text'), [])
+})

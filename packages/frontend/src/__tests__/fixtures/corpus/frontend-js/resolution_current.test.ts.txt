@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import { rm, symlink, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import {
+    createTypeScriptFrontend,
+    type FrontendModuleResult,
+} from '@tailwind-x/frontend-js'
+import { temporaryWorkspace } from '@tailwind-x/test-utils'
+import { test } from 'vitest'
+
+/** Every assertion passes an explicit authority; the predicate is policy-free. */
+function isCurrent(
+    frontend: ReturnType<typeof createTypeScriptFrontend>,
+    module: FrontendModuleResult,
+    options: Parameters<
+        ReturnType<typeof createTypeScriptFrontend>['resolutionCurrent']
+    >[1] = { entryId: 'app' }
+): Promise<boolean> {
+    return frontend.resolutionCurrent(
+        module,
+        options,
+        frontend.resolutionAuthority()
+    )
+}
+
+async function graphModule(
+    t: Parameters<typeof temporaryWorkspace>[0],
+    files: Record<string, string>,
+    source: string,
+    options: { readonly tsconfig?: string } = {}
+): Promise<{
+    readonly root: string
+    readonly module: FrontendModuleResult
+}> {
+    const root = await temporaryWorkspace(t, {
+        ...files,
+        ...(options.tsconfig ? { 'tsconfig.json': options.tsconfig } : {}),
+        'src/App.ts': source,
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+    })
+    return { root, module: graph.modules[0]! }
+}
+
+test('an unchanged module with every static syntax form is current', async (t) => {
+    const { root, module } = await graphModule(
+        t,
+        {
+            'src/a.ts': 'export const a = 1\n',
+            'src/b.ts': 'export const b = 2\n',
+            'src/data.ts': 'export default 3\n',
+            'src/lazy.ts': 'export const lazy = 4\n',
+        },
+        [
+            'import { a } from "./a"',
+            'export { b } from "./b"',
+            'import data = require("./data")',
+            'export const c = a',
+            'export const load = () => import("./lazy")',
+            'export { data }',
+            '',
+        ].join('\n')
+    )
+    const frontend = createTypeScriptFrontend()
+    assert.equal(await isCurrent(frontend, module), true)
+    assert.ok(root)
+})
+
+test('a new earlier candidate for an unchanged import is not current', async (t) => {
+    const { root, module } = await graphModule(
+        t,
+        { 'src/dep/index.ts': 'export const dep = 1\n' },
+        'import "./dep"\n'
+    )
+    const frontend = createTypeScriptFrontend()
+    assert.equal(await isCurrent(frontend, module), true)
+    await writeFile(path.join(root, 'src/dep.ts'), 'export const dep = 2\n')
+    assert.equal(await isCurrent(frontend, module), false)
+})
+
+test('an unresolved import that becomes resolvable is not current', async (t) => {
+    const { root, module } = await graphModule(t, {}, 'import "./later"\n')
+    const frontend = createTypeScriptFrontend()
+    assert.equal(await isCurrent(frontend, module), true)
+    await writeFile(path.join(root, 'src/later.ts'), 'export const later = 1\n')
+    assert.equal(await isCurrent(frontend, module), false)
+})
+
+test('a package export retarget is not current', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/App.ts': 'import "pkg"\n',
+        'src/a.ts': 'export const a = 1\n',
+        'src/b.ts': 'export const b = 2\n',
+    })
+    let target = path.join(root, 'src/a.ts')
+    const frontend = createTypeScriptFrontend({
+        moduleResolver: {
+            id: 'unit-package-resolver',
+            capability: {
+                id: 'unit-package-resolver',
+                strategy: 'classic',
+                tsVersion: null,
+                supported: true,
+                probedApis: [],
+            },
+            async resolve(specifier) {
+                return specifier === 'pkg'
+                    ? { status: 'resolved', fileName: target }
+                    : { status: 'unresolved' }
+            },
+        },
+    })
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+    })
+    const module = graph.modules[0]!
+    assert.equal(await isCurrent(frontend, module), true)
+    target = path.join(root, 'src/b.ts')
+    assert.equal(await isCurrent(frontend, module), false)
+})
+
+test('a tsconfig path-alias retarget is not current', async (t) => {
+    const { root, module } = await graphModule(
+        t,
+        {
+            'src/dep.ts': 'export const dep = 1\n',
+            'other/dep.ts': 'export const dep = 2\n',
+        },
+        'import "@app/dep"\n',
+        {
+            tsconfig: JSON.stringify({
+                compilerOptions: {
+                    baseUrl: '.',
+                    paths: { '@app/*': ['./src/*'] },
+                },
+            }),
+        }
+    )
+    const frontend = createTypeScriptFrontend()
+    assert.equal(await isCurrent(frontend, module), true)
+    await writeFile(
+        path.join(root, 'tsconfig.json'),
+        JSON.stringify({
+            compilerOptions: {
+                baseUrl: '.',
+                paths: { '@app/*': ['./other/*'] },
+            },
+        })
+    )
+    assert.equal(await isCurrent(frontend, module), false)
+})
+
+test('a symlink retarget is not current', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/App.ts': 'import "./link"\n',
+        'src/target-a.ts': 'export const value = "a"\n',
+        'src/target-b.ts': 'export const value = "b"\n',
+    })
+    const link = path.join(root, 'src/link.ts')
+    await symlink(path.join(root, 'src/target-a.ts'), link)
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+    })
+    const module = graph.modules[0]!
+    assert.equal(await isCurrent(frontend, module), true)
+    await rm(link)
+    await symlink(path.join(root, 'src/target-b.ts'), link)
+    const current = []
+    for (const item of graph.modules)
+        current.push(await isCurrent(frontend, item))
+    assert.equal(current.includes(false), true)
+})
+
+test('the current foreign predicate participates in dependency equality', async (t) => {
+    const { module } = await graphModule(
+        t,
+        { 'src/dep.ts': 'export const dep = 1\n' },
+        'import "./dep"\n'
+    )
+    const frontend = createTypeScriptFrontend()
+    assert.equal(
+        await isCurrent(frontend, module, {
+            entryId: 'app',
+            foreignModule: async () => true,
+        }),
+        false
+    )
+    assert.equal(
+        await isCurrent(frontend, module, {
+            entryId: 'app',
+            foreignModule: async () => false,
+        }),
+        true
+    )
+})
+
+test('an unrelated file in the same directory does not disturb the authority', async (t) => {
+    const { root, module } = await graphModule(
+        t,
+        { 'src/dep.ts': 'export const dep = 1\n' },
+        'import "./dep"\n'
+    )
+    await writeFile(path.join(root, 'src/unrelated.ts'), 'export const x = 1\n')
+    const frontend = createTypeScriptFrontend()
+    assert.equal(await isCurrent(frontend, module), true)
+})

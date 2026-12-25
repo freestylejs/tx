@@ -1,0 +1,65 @@
+{
+    "name": "@tailwind-x/runtime",
+    "version": "1.0.0",
+    "description": "The small runtime of Tailwind-X: merge, recipe and theme kernels for dynamic styles",
+    "keywords": [
+        "tailwindcss",
+        "tailwind",
+        "tailwind-x",
+        "css",
+        "runtime"
+    ],
+    "homepage": "https://github.com/freestylejs/tx#readme",
+    "bugs": {
+        "url": "https://github.com/freestylejs/tx/issues"
+    },
+    "license": "MIT",
+    "author": "freestyle",
+    "type": "module",
+    "sideEffects": false,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/freestylejs/tx.git",
+        "directory": "packages/runtime"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        "./merge": {
+            "@tailwind-x/source": "./src/merge.ts",
+            "types": "./dist/merge.d.ts",
+            "default": "./dist/merge.js"
+        },
+        "./recipe": {
+            "@tailwind-x/source": "./src/recipe.ts",
+            "types": "./dist/recipe.d.ts",
+            "default": "./dist/recipe.js"
+        },
+        "./theme": {
+            "@tailwind-x/source": "./src/theme.ts",
+            "types": "./dist/theme.d.ts",
+            "default": "./dist/theme.js"
+        },
+        "./internal": {
+            "@tailwind-x/source": "./src/internal.ts",
+            "types": "./dist/internal.d.ts",
+            "default": "./dist/internal.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "ts:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {},
+    "publishConfig": {
+        "access": "public"
+    },
+    "devDependencies": {
+        "esbuild": "0.28.2"
+    }
+}

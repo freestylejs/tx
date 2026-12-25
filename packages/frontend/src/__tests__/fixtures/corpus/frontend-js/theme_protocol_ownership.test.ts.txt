@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import { test } from 'vitest'
+
+const PRELUDE = [
+    'import { tx } from "@tailwind-x/core";',
+    'export const tokens = tx.defineTokens({ color: { surface: tx.token() } });',
+    'export const theme = tx.createTheme(tokens, { color: { surface: ["#fff", "#111"] } });',
+    'export const override = tx.createThemeOverride(theme, { color: { surface: "#abc" } });',
+    'const style = tx.style({ backgroundColor: tokens.color.surface });',
+].join('\n')
+
+async function analyze(body: string) {
+    return createTypeScriptFrontend().analyzeModule({
+        fileName: '/virtual/theme-protocol.ts',
+        source: `${PRELUDE}\n${body}`,
+        entryId: 'app',
+    })
+}
+
+for (const expression of ['theme.attrs(mode)', 'override.attrs()']) {
+    test(`${expression} is an approved runtime consumer without leaking token ownership`, async () => {
+        const result = await analyze(
+            `export function view(mode) { const attributes = ${expression}; return { attributes, props: tx.props(style) }; }`
+        )
+        assert.deepEqual(result.diagnostics, [])
+        assert.ok(result.calls.some((call) => call.method === 'createTheme'))
+        assert.equal(result.projected.content.includes('"#fff"'), false)
+    })
+}
+
+test('theme runtime authority does not admit unknown methods or optional protocol calls', async () => {
+    for (const expression of [
+        'theme.unknown(mode)',
+        'override.unknown()',
+        'theme.attrs?.(mode)',
+        'override?.attrs()',
+        'consume(theme)',
+    ]) {
+        const result = await analyze(
+            `export function view(mode) { return ${expression}; }`
+        )
+        assert.ok(
+            result.diagnostics.some(
+                (diagnostic) => diagnostic.code === 'TX1505'
+            ),
+            expression
+        )
+    }
+})
+
+test('approved attrs invocation cannot certify a nested unknown theme consumer', async () => {
+    for (const expression of [
+        'theme.attrs(consume(theme))',
+        'override.attrs(consume(override))',
+    ]) {
+        const result = await analyze(
+            `export function view() { return ${expression}; }`
+        )
+        assert.ok(
+            result.diagnostics.some(
+                (diagnostic) => diagnostic.code === 'TX1505'
+            ),
+            expression
+        )
+    }
+})
+
+test('a shadowed theme binding remains ordinary runtime code', async () => {
+    const result = await analyze(
+        'export function view(theme) { return theme.unknown("ordinary"); }'
+    )
+    assert.deepEqual(result.diagnostics, [])
+})

@@ -1,0 +1,11 @@
+import { tx } from "@tailwind-x/core";
+
+export const tokens = tx.defineTokens({
+  color: { muted: tx.token() },
+});
+
+export const appTheme = tx.createTheme(tokens, (t) => ({
+  color: {
+    muted: [t.native.color("zinc-200"), t.native.color("not-a-zinc-shade")],
+  },
+}));

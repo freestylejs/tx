@@ -1,0 +1,2 @@
+@import "tailwindcss";
+@custom-variant theme-x (&:where([data-theme-x] *));

@@ -1,0 +1,34 @@
+{
+    "name": "@tx-examples/design-system",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Example design system: a tailwind-x library with its own tokens, themes, recipes and style contracts, linked by the dashboard example.",
+    "files": [
+        "dist"
+    ],
+    "main": "dist/precompiled/.tx-source/app/src/index.js",
+    "types": "dist/types/index.d.ts",
+    "txManifest": "dist/tx/app.txm",
+    "scripts": {
+        "build": "tx package && tsc -p tsconfig.build.json",
+        "dev": "pnpm run \"/^dev:/\"",
+        "dev:package": "tx package --watch",
+        "dev:types": "tsc -w -p tsconfig.build.json",
+        "typecheck": "tx prepare && tsc --noEmit -p tsconfig.json"
+    },
+    "dependencies": {
+        "@tailwind-x/runtime": "workspace:^"
+    },
+    "peerDependencies": {
+        "react": "^19.0.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/oxide": "4.3.5",
+        "@types/react": "19.3.0",
+        "react": "19.2.0",
+        "@tailwind-x/core": "workspace:^",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.0.2"
+    }
+}

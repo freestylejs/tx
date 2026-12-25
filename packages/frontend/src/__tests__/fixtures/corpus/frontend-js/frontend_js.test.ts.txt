@@ -1,0 +1,2217 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import {
+    createTypeScriptFrontend,
+    normalizeOwnedSpans,
+    projectSource,
+} from '@tailwind-x/frontend-js'
+import {
+    temporaryWorkspace as createTemporaryWorkspace,
+    expectTxCode,
+} from '@tailwind-x/test-utils'
+import { assertProjectionInvariant } from '@tailwind-x/testing'
+import { test } from 'vitest'
+
+async function temporaryWorkspace(
+    t: Parameters<typeof createTemporaryWorkspace>[0],
+    files: Record<string, string | Uint8Array> = {}
+) {
+    return createTemporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        'src/tx-facade.ts': 'export const tx = {} as any;\n',
+        ...files,
+    })
+}
+
+function virtualFacadeResolver(txModule: string) {
+    return async (specifier: string, containingFile: string) =>
+        specifier === txModule
+            ? path.resolve(path.dirname(containingFile), `${specifier}.ts`)
+            : null
+}
+
+test('TypeScript frontend detects direct entry-bound TX calls and projects only owned spans', async (t) => {
+    const source = [
+        'import { tx } from "../tx-facade";',
+        'export const styles = tx.create({',
+        '  root: { display: "flex", $hover: { backgroundColor: "bg-red-500" } },',
+        '});',
+        'export const raw = <div className="text-sm font-medium" />;',
+        '',
+    ].join('\n')
+    const root = await temporaryWorkspace(t, { 'src/App.tsx': source })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/App.tsx'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.calls.length, 1)
+    assert.equal(result.calls[0]!.method, 'create')
+    assert.ok(result.ownedSpans.length > 0)
+    assertProjectionInvariant(source, result.projected)
+    assert.equal(result.projected.content.includes('bg-red-500'), false)
+    assert.equal(result.projected.content.includes('text-sm font-medium'), true)
+    assert.equal(
+        Buffer.byteLength(result.projected.content),
+        Buffer.byteLength(source)
+    )
+})
+
+test('style object property keys do not consume same-named local declarations', async (t) => {
+    const source = [
+        'import { tx } from "../tx-facade";',
+        'const display = "ordinary-value";',
+        'enum Keys { display = "display" }',
+        'export const button = tx.style({ display: "flex" });',
+        'console.log(display);',
+        '',
+    ].join('\n')
+    const root = await temporaryWorkspace(t, { 'src/Button.ts': source })
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: path.join(root, 'src/Button.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1505'),
+        false
+    )
+    assert.equal(
+        result.ownership.find((record) => record.symbolName === 'display')
+            ?.class,
+        'NON_UTILITY'
+    )
+    assert.equal(result.calls[0]?.method, 'style')
+})
+
+test('declaration names do not become unknown consumers of TX-owned values', async (t) => {
+    const source = [
+        'import { tx } from "../tx-facade";',
+        'const display = "flex";',
+        'enum Keys { display = "display" }',
+        'export const button = tx.style({ display });',
+        '',
+    ].join('\n')
+    const root = await temporaryWorkspace(t, { 'src/Button.ts': source })
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: path.join(root, 'src/Button.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1505'),
+        false
+    )
+    assert.equal(
+        result.ownership.find((record) => record.symbolName === 'display')
+            ?.class,
+        'TX_EXCLUSIVE'
+    )
+})
+
+test('a reused frontend observes changed source bytes on the next analysis', async (t) => {
+    const fileName = path.join(
+        await temporaryWorkspace(t, {
+            'src/Card.ts':
+                'import { tx } from "../tx-facade";\nexport const card = tx.style({ display: "flex" });\n',
+        }),
+        'src/Card.ts'
+    )
+    const frontend = createTypeScriptFrontend()
+    const first = await frontend.analyzeModule({
+        fileName,
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    await writeFile(
+        fileName,
+        'import { tx } from "../tx-facade";\nexport const card = tx.style({ display: "grid" });\n'
+    )
+    const second = await frontend.analyzeModule({
+        fileName,
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+
+    assert.notEqual(second, first)
+    assert.match(second.source, /display: "grid"/u)
+    assert.doesNotMatch(second.source, /display: "flex"/u)
+})
+
+test('frontend rejects mixed TX/raw ownership and dynamic expressions', async (t) => {
+    const mixed = [
+        'import { tx } from "../tx-facade";',
+        'const utility = "bg-red-500";',
+        'export const style = tx.style({ backgroundColor: utility });',
+        'export const view = <div className={utility} />;',
+    ].join('\n')
+    const dynamic = [
+        'import { tx } from "../tx-facade";',
+        'function pick() { return "flex"; }',
+        'export const style = tx.style({ display: pick() });',
+    ].join('\n')
+    const root = await temporaryWorkspace(t, {
+        'src/Mixed.tsx': mixed,
+        'src/Dynamic.ts': dynamic,
+    })
+    const frontend = createTypeScriptFrontend()
+    const mixedResult = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Mixed.tsx'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        mixedResult.diagnostics.some((item) => item.code === 'TX1502'),
+        true
+    )
+    const dynamicResult = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Dynamic.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        dynamicResult.diagnostics.some(
+            (item) => item.code === 'TX1007' || item.code === 'TX1001'
+        ),
+        true
+    )
+})
+
+test('projection span normalization rejects different overlapping owners', () => {
+    expectTxCode(
+        () =>
+            normalizeOwnedSpans([
+                {
+                    entryId: 'app',
+                    fileId: 'a.ts',
+                    startByte: 0,
+                    endByte: 10,
+                    ownerKind: 'call',
+                    ownerId: 'a',
+                },
+                {
+                    entryId: 'app',
+                    fileId: 'a.ts',
+                    startByte: 5,
+                    endByte: 15,
+                    ownerKind: 'call',
+                    ownerId: 'b',
+                },
+            ]),
+        'TX1502'
+    )
+    const projected = projectSource('a.ts', 'const x = 1;\n', [
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 6,
+            endByte: 11,
+            ownerKind: 'call',
+            ownerId: 'x',
+        },
+    ])
+    assert.equal(projected.content, 'const      ;\n')
+})
+
+test('projection span normalization accepts adjacent half-open spans from different owners', () => {
+    const normalized = normalizeOwnedSpans([
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 0,
+            endByte: 10,
+            ownerKind: 'call',
+            ownerId: 'a',
+        },
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 10,
+            endByte: 20,
+            ownerKind: 'call',
+            ownerId: 'b',
+        },
+    ])
+    assert.deepEqual(normalized, [
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 0,
+            endByte: 10,
+            ownerKind: 'call',
+            ownerId: 'a',
+        },
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 10,
+            endByte: 20,
+            ownerKind: 'call',
+            ownerId: 'b',
+        },
+    ])
+})
+
+test('projection span normalization merges adjacent half-open spans from the same owner', () => {
+    const normalized = normalizeOwnedSpans([
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 0,
+            endByte: 10,
+            ownerKind: 'call',
+            ownerId: 'a',
+        },
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 10,
+            endByte: 20,
+            ownerKind: 'call',
+            ownerId: 'a',
+        },
+    ])
+    assert.deepEqual(normalized, [
+        {
+            entryId: 'app',
+            fileId: 'a.ts',
+            startByte: 0,
+            endByte: 20,
+            ownerKind: 'call',
+            ownerId: 'a',
+        },
+    ])
+})
+
+test('projection span normalization rejects genuinely overlapping spans from different owners', () => {
+    expectTxCode(
+        () =>
+            normalizeOwnedSpans([
+                {
+                    entryId: 'app',
+                    fileId: 'a.ts',
+                    startByte: 0,
+                    endByte: 10,
+                    ownerKind: 'call',
+                    ownerId: 'a',
+                },
+                {
+                    entryId: 'app',
+                    fileId: 'a.ts',
+                    startByte: 5,
+                    endByte: 15,
+                    ownerKind: 'call',
+                    ownerId: 'b',
+                },
+            ]),
+        'TX1502'
+    )
+})
+
+function ownedSpan(
+    startByte: number,
+    endByte: number,
+    ownerId: string,
+    ownerKind: 'call' | 'dependency' = 'call'
+) {
+    return {
+        entryId: 'app',
+        fileId: 'a.ts',
+        startByte,
+        endByte,
+        ownerKind,
+        ownerId,
+    }
+}
+
+test('projection span normalization keeps strictly disjoint spans independent', () => {
+    const normalized = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(11, 20, 'b'),
+    ])
+    assert.deepEqual(normalized, [
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(11, 20, 'b'),
+    ])
+})
+
+test('projection span normalization splits adjacent spans unless owner identity matches', () => {
+    const sameOwner = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(10, 20, 'a'),
+    ])
+    assert.deepEqual(sameOwner, [ownedSpan(0, 20, 'a')])
+
+    const differentKind = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a', 'call'),
+        ownedSpan(10, 20, 'a', 'dependency'),
+    ])
+    assert.deepEqual(differentKind, [
+        ownedSpan(0, 10, 'a', 'call'),
+        ownedSpan(10, 20, 'a', 'dependency'),
+    ])
+
+    const differentOwner = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(10, 20, 'b'),
+    ])
+    assert.deepEqual(differentOwner, [
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(10, 20, 'b'),
+    ])
+})
+
+test('projection span normalization extends the covering span for partial same-owner overlaps', () => {
+    expectTxCode(
+        () =>
+            normalizeOwnedSpans([ownedSpan(0, 10, 'a'), ownedSpan(5, 15, 'b')]),
+        'TX1502'
+    )
+    const merged = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(5, 15, 'a'),
+    ])
+    assert.deepEqual(merged, [ownedSpan(0, 15, 'a')])
+})
+
+test('projection span normalization rejects strict sub-intervals from different owners', () => {
+    expectTxCode(
+        () =>
+            normalizeOwnedSpans([ownedSpan(0, 10, 'a'), ownedSpan(5, 8, 'b')]),
+        'TX1502'
+    )
+    const kept = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(5, 8, 'a'),
+    ])
+    assert.deepEqual(kept, [ownedSpan(0, 10, 'a')])
+})
+
+test('projection span normalization rejects end-matching sub-intervals from different owners', () => {
+    expectTxCode(
+        () =>
+            normalizeOwnedSpans([ownedSpan(0, 10, 'a'), ownedSpan(5, 10, 'b')]),
+        'TX1502'
+    )
+    const kept = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(5, 10, 'a'),
+    ])
+    assert.deepEqual(kept, [ownedSpan(0, 10, 'a')])
+})
+
+test('projection span normalization rejects identical spans from different owners', () => {
+    expectTxCode(
+        () =>
+            normalizeOwnedSpans([ownedSpan(0, 10, 'a'), ownedSpan(0, 10, 'b')]),
+        'TX1502'
+    )
+    const sameOwner = normalizeOwnedSpans([
+        ownedSpan(0, 10, 'a'),
+        ownedSpan(0, 10, 'a'),
+    ])
+    assert.deepEqual(sameOwner, [ownedSpan(0, 10, 'a')])
+})
+
+test('compiler-owned imports remain owned through raw consumers and local aliases', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/styles.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const fragment = tx.fragment({ backgroundColor: "bg-red-500" });',
+        ].join('\n'),
+        'src/barrel.ts': 'export { fragment } from "./styles";\n',
+        'src/barrel2.ts': 'export { fragment } from "./barrel";\n',
+        'src/Direct.tsx': [
+            'import { fragment } from "./styles";',
+            'export const view = <div className={fragment.backgroundColor} />;',
+        ].join('\n'),
+        'src/Alias.tsx': [
+            'import { fragment } from "./barrel";',
+            'const className = fragment.backgroundColor;',
+            'export const view = <div className={className} />;',
+        ].join('\n'),
+        'src/PathAlias.tsx': [
+            'import { fragment } from "@styles";',
+            'const className = fragment.backgroundColor;',
+            'export const view = <div className={className} />;',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    for (const file of ['Direct.tsx', 'Alias.tsx']) {
+        const graph = await frontend.analyzeGraph(
+            [path.join(root, 'src', file)],
+            { entryId: 'app', txModule: '../tx-facade' }
+        )
+        assert.equal(
+            graph.diagnostics.some(
+                (diagnostic) => diagnostic.code === 'TX1502'
+            ),
+            true,
+            file
+        )
+    }
+
+    const aliasGraph = await frontend.analyzeGraph(
+        [path.join(root, 'src/PathAlias.tsx')],
+        {
+            entryId: 'app',
+            txModule: '../tx-facade',
+            resolveModule: async (specifier) => {
+                if (specifier === '@styles')
+                    return path.join(root, 'src/barrel2.ts')
+                if (specifier === './barrel')
+                    return path.join(root, 'src/barrel.ts')
+                if (specifier === './styles')
+                    return path.join(root, 'src/styles.ts')
+                return null
+            },
+        }
+    )
+    assert.equal(
+        aliasGraph.diagnostics.some(
+            (diagnostic) => diagnostic.code === 'TX1502'
+        ),
+        true
+    )
+})
+
+test('compiler-owned provenance survives exported local aliases across imports', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/styles.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const fragment = tx.fragment({ backgroundColor: "bg-red-500" });',
+            '',
+        ].join('\n'),
+        'src/aliases.ts': [
+            'import { fragment } from "./styles";',
+            'export const alias = fragment.backgroundColor;',
+            '',
+        ].join('\n'),
+        'src/barrel.ts': 'export { alias } from "./aliases";\n',
+        'src/View.tsx': [
+            'import { alias } from "./barrel";',
+            'export const view = <div className={alias} />;',
+            '',
+        ].join('\n'),
+    })
+    const graph = await createTypeScriptFrontend().analyzeGraph(
+        [path.join(root, 'src/View.tsx')],
+        { entryId: 'app', txModule: '../tx-facade' }
+    )
+    assert.equal(
+        graph.diagnostics.some((diagnostic) => diagnostic.code === 'TX1502'),
+        true
+    )
+})
+
+test('compiler-owned provenance survives a named export of a local alias', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/styles.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const fragment = tx.fragment({ backgroundColor: "bg-red-500" });',
+            '',
+        ].join('\n'),
+        'src/aliases.ts': [
+            'import { fragment } from "./styles";',
+            'const alias = fragment.backgroundColor;',
+            'export { alias };',
+            '',
+        ].join('\n'),
+        'src/View.tsx': [
+            'import { alias } from "./aliases";',
+            'export const view = <div className={alias} />;',
+            '',
+        ].join('\n'),
+    })
+    const graph = await createTypeScriptFrontend().analyzeGraph(
+        [path.join(root, 'src/View.tsx')],
+        { entryId: 'app', txModule: '../tx-facade' }
+    )
+    assert.equal(
+        graph.diagnostics.some((diagnostic) => diagnostic.code === 'TX1502'),
+        true
+    )
+})
+
+test('opaque imported style handles may cross ordinary component prop boundaries', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/styles.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const handle = tx.style({ display: "flex" });',
+        ].join('\n'),
+        'src/View.tsx': [
+            'import { handle } from "./styles";',
+            'export function View({ Component }) {',
+            '  return <Component xstyle={handle} />;',
+            '}',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph(
+        [path.join(root, 'src/View.tsx')],
+        { entryId: 'app', txModule: '../tx-facade' }
+    )
+    assert.equal(
+        graph.diagnostics.some(
+            (diagnostic) =>
+                diagnostic.code === 'TX1502' || diagnostic.code === 'TX1505'
+        ),
+        false
+    )
+})
+
+test('frontend grammar authority records every supported JavaScript and TypeScript extension', async (t) => {
+    const cases = [
+        ['Value.js', 'js'],
+        ['Value.mjs', 'js'],
+        ['Value.cjs', 'js'],
+        ['Value.jsx', 'jsx'],
+        ['Value.ts', 'ts'],
+        ['Value.mts', 'ts'],
+        ['Value.cts', 'ts'],
+        ['Value.tsx', 'tsx'],
+    ] as const
+    const root = await temporaryWorkspace(
+        t,
+        Object.fromEntries(
+            cases.map(([file]) => [`src/${file}`, 'export const value = 1;\n'])
+        )
+    )
+    const frontend = createTypeScriptFrontend()
+    for (const [file, scriptKind] of cases) {
+        const result = await frontend.analyzeModule({
+            fileName: path.join(root, 'src', file),
+            entryId: 'app',
+        })
+        assert.equal(result.lexicalEvidence.scriptKind, scriptKind, file)
+        assert.ok(result.lexicalEvidence.moduleBindingRanges.length > 0, file)
+        assert.ok(result.lexicalEvidence.boundIdentifierRanges.length > 0, file)
+    }
+})
+
+test('multi-declarator TX statements emit per-declaration spans without regression', async (t) => {
+    const source = [
+        'import { tx } from "../tx-facade";',
+        'export const a = tx.style({ display: "flex" }), b = tx.fragment({ backgroundColor: "bg-red-500" });',
+        'export const raw = <div className="text-sm" />;',
+        '',
+    ].join('\n')
+    const root = await temporaryWorkspace(t, { 'src/Multi.tsx': source })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Multi.tsx'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.ownedSpans.length, 2)
+    const [first, second] = result.ownedSpans
+    assert.ok(first && second)
+    assert.notEqual(first.startByte, second.startByte)
+    assert.ok(
+        first.endByte <= second.startByte || second.endByte <= first.startByte
+    )
+    const aRecord = result.ownership.find((item) => item.symbolName === 'a')
+    const bRecord = result.ownership.find((item) => item.symbolName === 'b')
+    assert.ok(aRecord && bRecord)
+    assert.equal(aRecord.class, 'TX_EXCLUSIVE')
+    assert.equal(bRecord.class, 'TX_EXCLUSIVE')
+    assert.notEqual(aRecord.range.startByte, bRecord.range.startByte)
+    assertProjectionInvariant(source, result.projected)
+    assert.equal(result.projected.content.includes('bg-red-500'), false)
+    assert.equal(result.projected.content.includes('flex'), false)
+    assert.equal(result.projected.content.includes('text-sm'), true)
+})
+
+test('multi-declarator TX/raw mix keeps the raw declarator outside the owned span', async (t) => {
+    const source = [
+        'import { tx } from "../tx-facade";',
+        'export const a = tx.style({ display: "flex" }), raw = "text-sm";',
+        '',
+    ].join('\n')
+    const root = await temporaryWorkspace(t, { 'src/Mixed.ts': source })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Mixed.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        // A full scan projects every byte TX does not own.
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.ownedSpans.length, 1)
+    const rawRecord = result.ownership.find((item) => item.symbolName === 'raw')
+    assert.ok(rawRecord)
+    assert.equal(rawRecord.class, 'NON_UTILITY')
+    assertProjectionInvariant(source, result.projected)
+    assert.equal(result.projected.content.includes('text-sm'), true)
+})
+
+test('frontend graph detects static module cycles', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/a.ts': [
+            'import { tx } from "../tx-facade";',
+            'import { b } from "./b";',
+            'export const a = tx.fragment({ ...b, display: "flex" });',
+        ].join('\n'),
+        'src/b.ts': [
+            'import { tx } from "../tx-facade";',
+            'import { a } from "./a";',
+            'export const b = tx.fragment({ ...a, backgroundColor: "bg-red-500" });',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/a.ts')], {
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        graph.diagnostics.some((diagnostic) => diagnostic.code === 'TX1005'),
+        true
+    )
+})
+
+test('frontend resolves TypeScript sources through production ESM .js specifiers', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/tokens.ts': [
+            'import { tx } from "../tx-facade.js";',
+            'export const tokens = tx.defineTokens({ color: { surface: tx.token() } });',
+            'export const theme = tx.createTheme(tokens, { color: { surface: ["#fff", "#111"] } });',
+        ].join('\n'),
+        'src/styles.ts': [
+            'import { tx } from "../tx-facade.js";',
+            'import { tokens } from "./tokens.js";',
+            'export const styles = tx.create({ root: { backgroundColor: tokens.color.surface } });',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph(
+        [path.join(root, 'src/styles.ts')],
+        {
+            entryId: 'app',
+            txModule: '../tx-facade.js',
+        }
+    )
+    assert.equal(graph.diagnostics.length, 0)
+    assert.deepEqual(
+        graph.modules.map((module) => path.basename(module.fileName)),
+        ['styles.ts', 'tokens.ts']
+    )
+    assert.equal(
+        graph.modules.some((module) =>
+            module.calls.some((call) => call.method === 'createTheme')
+        ),
+        true
+    )
+})
+
+test('frontend resolves imported compiler-owned tokens/fragments without scanning their utility strings', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/tokens.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const token = tx.defineTokens({ color: { accent: tx.token() } });',
+            'export const theme = tx.createTheme(token, { color: { accent: ["#f00", "#900"] } });',
+            'export const interactive = tx.fragment({ cursor: "cursor-pointer" });',
+        ].join('\n'),
+        'src/App.tsx': [
+            'import { tx } from "../tx-facade";',
+            'import { token, interactive } from "./tokens";',
+            'export const styles = tx.style({ ...interactive, backgroundColor: token.color.accent });',
+            'export const raw = <div className="text-sm" />;',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph(
+        [path.join(root, 'src/App.tsx')],
+        {
+            entryId: 'app',
+            txModule: '../tx-facade',
+        }
+    )
+    assert.equal(graph.diagnostics.length, 0)
+    assert.equal(graph.modules.length, 2)
+    for (const module of graph.modules)
+        assertProjectionInvariant(module.source, module.projected)
+    assert.equal(
+        graph.modules.some((module) =>
+            module.projected.content.includes('bg-red-500')
+        ),
+        false
+    )
+    assert.equal(
+        graph.modules.some((module) =>
+            module.projected.content.includes('text-sm')
+        ),
+        true
+    )
+})
+
+test('projection preserves UTF-8 bytes and CRLF offsets and rejects out-of-range spans', () => {
+    const source = 'const 한글 = "raw";\r\nconst value = "bg-red-500";\r\n'
+    const start = Buffer.byteLength('const 한글 = "raw";\r\n', 'utf8')
+    const projected = projectSource('unicode.ts', source, [
+        {
+            entryId: 'app',
+            fileId: 'unicode.ts',
+            startByte: start,
+            endByte: Buffer.byteLength(source, 'utf8'),
+            ownerKind: 'dependency',
+            ownerId: 'value',
+        },
+    ])
+    assertProjectionInvariant(source, projected)
+    assert.equal(projected.content.startsWith('const 한글 = "raw";\r\n'), true)
+    expectTxCode(
+        () =>
+            projectSource('bad.ts', 'x\n', [
+                {
+                    entryId: 'app',
+                    fileId: 'bad.ts',
+                    startByte: 0,
+                    endByte: 999,
+                    ownerKind: 'call',
+                    ownerId: 'bad',
+                },
+            ]),
+        'TX1503'
+    )
+})
+
+test('method extraction is not accepted as an alternate TX binding', async () => {
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: '/virtual/alias.ts',
+        source: 'import { tx } from "./tx-facade"; const create = tx.create; export const s = create({ root: { display: "flex" } });',
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(result.calls.length, 0)
+    assert.equal(
+        result.diagnostics.some((item) =>
+            ['TX1006', 'TX1007', 'TX1001'].includes(item.code)
+        ),
+        true
+    )
+})
+
+test('compiler markers outside a top-level const and dynamic TX access fail closed', async () => {
+    const frontend = createTypeScriptFrontend()
+    const runtimeMarker = await frontend.analyzeModule({
+        fileName: '/virtual/runtime-marker.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export function make() { return tx.style({ display: "flex" }); }',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(runtimeMarker.calls.length, 0)
+    assert.equal(
+        runtimeMarker.diagnostics.some((item) => item.code === 'TX1003'),
+        true
+    )
+
+    const dynamic = await frontend.analyzeModule({
+        fileName: '/virtual/dynamic-tx.ts',
+        source: 'import { tx } from "./tx-facade"; export const s = tx["style"]({ display: "flex" });',
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(dynamic.calls.length, 0)
+    assert.equal(
+        dynamic.diagnostics.some((item) => item.code === 'TX1004'),
+        true
+    )
+
+    const runtimeHelper = await frontend.analyzeModule({
+        fileName: '/virtual/runtime-helper.ts',
+        source: 'import { tx } from "./tx-facade"; export function resolve(s) { return tx.props(s); }',
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(runtimeHelper.diagnostics.length, 0)
+})
+
+test('local and imported V1 style contracts reject removed methods and non-static escapes', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/contracts.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const sx = tx.defineStyleContract("@acme/sx", { families: ["display"] });',
+            '',
+        ].join('\n'),
+        'src/App.ts': [
+            'import { tx } from "../tx-facade";',
+            'import { sx } from "./contracts";',
+            'const local = tx.defineStyleContract("@acme/local", { families: ["position"] });',
+            'const extracted = local.style;',
+            'export function badImported() { return sx.style({ display: "flex" }); }',
+            'export function badLocal() { return local.adopt(styles.root); }',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    const app = graph.modules.find((module) =>
+        module.fileName.endsWith('App.ts')
+    )
+    assert.ok(app)
+    assert.equal(
+        app.diagnostics.some((item) => item.code === 'TX1006'),
+        true
+    )
+    assert.equal(
+        app.diagnostics.filter((item) => item.code === 'TX1003').length >= 1,
+        true
+    )
+})
+
+test('contract style handles grouped in exported static objects stay TX-owned', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/contracts.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const inputXstyle = tx.defineStyleContract("@acme/Input.xstyle", { families: ["display"] });',
+            'export const controlInput = inputXstyle.style({ display: "inline-flex" });',
+            'export const controlStyles = { input: controlInput };',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/contracts.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(
+        result.calls.some((call) => call.method === 'contract.style'),
+        true
+    )
+    const record = result.ownership.find(
+        (item) => item.symbolName === 'controlInput'
+    )
+    assert.ok(record)
+    assert.equal(record.class, 'TX_EXCLUSIVE')
+    assert.deepEqual(record.unknownConsumers, [])
+})
+
+test('style values may be grouped in any object; strings and raw consumers may not', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/dynamic.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const controlInput = tx.style({ display: "flex" });',
+            'export const dynamic = { [someKey]: controlInput };',
+            '',
+        ].join('\n'),
+        'src/raw.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const controlInput = tx.style({ display: "flex" });',
+            'export const rawGroup = { className: controlInput };',
+            '',
+        ].join('\n'),
+        'src/utility.ts': [
+            'import { tx } from "../tx-facade";',
+            'const utility = "flex";',
+            'export const style = tx.style({ display: utility });',
+            'export const group = { value: utility };',
+            '',
+        ].join('\n'),
+        'src/private.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const controlInput = tx.style({ display: "flex" });',
+            'const privateGroup = { input: controlInput };',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const dynamic = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/dynamic.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.deepEqual(dynamic.diagnostics, [])
+    const raw = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/raw.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        raw.diagnostics.some((item) => item.code === 'TX1502'),
+        true
+    )
+    const utility = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/utility.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        utility.diagnostics.some((item) => item.code === 'TX1505'),
+        true
+    )
+    const privateGroup = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/private.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.deepEqual(privateGroup.diagnostics, [])
+})
+
+test('plain constants and const chains without TX consumers do not raise TX1505', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/Plain.ts': [
+            'import { tx } from "../tx-facade";',
+            'const API_HOST = "https://api.example.com";',
+            'export function request() { return fetch(`${API_HOST}/v1`); }',
+            'export const styles = tx.style({ display: "flex" });',
+        ].join('\n'),
+        'src/Chain.ts': [
+            'import { tx } from "../tx-facade";',
+            'const a = 1;',
+            'const b = a + 1;',
+            'export const styles = tx.style({ display: "flex" });',
+        ].join('\n'),
+        'src/Mixed.ts': [
+            'import { tx } from "../tx-facade";',
+            'const utility = "bg-red-500";',
+            'export const style = tx.style({ backgroundColor: utility });',
+            'export const group = { value: utility };',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const plain = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Plain.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        plain.diagnostics.some((item) => item.code === 'TX1505'),
+        false
+    )
+    const apiHost = plain.ownership.find(
+        (item) => item.symbolName === 'API_HOST'
+    )
+    assert.ok(apiHost)
+    assert.equal(apiHost.class, 'NON_UTILITY')
+
+    const chain = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Chain.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        chain.diagnostics.some((item) => item.code === 'TX1505'),
+        false
+    )
+    for (const symbolName of ['a', 'b']) {
+        const record = chain.ownership.find(
+            (item) => item.symbolName === symbolName
+        )
+        assert.ok(record)
+        assert.equal(record.class, 'NON_UTILITY')
+    }
+
+    const mixed = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/Mixed.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        mixed.diagnostics.some((item) => item.code === 'TX1505'),
+        true
+    )
+})
+
+test('default, namespace, barrel, and wrong-module tx bindings are rejected', async () => {
+    const frontend = createTypeScriptFrontend()
+    const cases = [
+        'import tx from "./tx-facade"; export const s = tx.style({ display: "flex" });',
+        'import * as entry from "./tx-facade"; export const s = entry.tx.style({ display: "flex" });',
+        'export { tx } from "./tx-facade";',
+        'import { tx } from "./barrel"; export const s = tx.style({ display: "flex" });',
+    ]
+    for (const [index, source] of cases.entries()) {
+        const result = await frontend.analyzeModule({
+            fileName: `/virtual/invalid-binding-${index}.ts`,
+            source,
+            entryId: 'app',
+            txModule: './tx-facade',
+            resolveModule: virtualFacadeResolver('./tx-facade'),
+        })
+        assert.equal(
+            result.diagnostics.some((item) => item.code === 'TX1006'),
+            true,
+            source
+        )
+    }
+})
+
+test('path-shaped user modules cannot claim generated TX facade authority', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        'src/spoof/tx-facade.ts': [
+            'export const tx = {',
+            '  style(value: unknown) { return value },',
+            '};',
+            '',
+        ].join('\n'),
+        'src/App.ts': [
+            'import { tx } from "./spoof/tx-facade";',
+            'export const style = tx.style({ display: "flex" });',
+            '',
+        ].join('\n'),
+    })
+    const graph = await createTypeScriptFrontend().analyzeGraph(
+        [path.join(root, 'src/App.ts')],
+        {
+            entryId: 'app',
+            txModule: '../tx-facade',
+        }
+    )
+    const app = graph.modules.find((module) =>
+        module.fileName.endsWith('App.ts')
+    )
+    assert.ok(app)
+    assert.equal(app.calls.length, 0)
+    assert.equal(
+        app.diagnostics.some((diagnostic) => diagnostic.code === 'TX1006'),
+        true
+    )
+    assert.equal(
+        graph.modules.some((module) =>
+            module.fileName.endsWith('src/spoof/tx-facade.ts')
+        ),
+        true
+    )
+})
+
+test('unresolved configured TX facade does not gain authority from matching text', async () => {
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: '/virtual/unresolved-facade.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export const style = tx.style({ display: "flex" });',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+    })
+    assert.equal(result.calls.length, 0)
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1006'),
+        true
+    )
+})
+
+test('resolved aliases to the configured TX facade retain facade authority', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        'src/App.ts': [
+            'import { tx } from "@tx/app";',
+            'export const style = tx.style({ display: "flex" });',
+            '',
+        ].join('\n'),
+    })
+    const facadeFile = path.join(root, 'tx-facade.ts')
+    const graph = await createTypeScriptFrontend().analyzeGraph(
+        [path.join(root, 'src/App.ts')],
+        {
+            entryId: 'app',
+            txModule: '../tx-facade',
+            resolveModule: async (specifier) =>
+                specifier === '@tx/app' ? facadeFile : null,
+        }
+    )
+    assert.deepEqual(graph.diagnostics, [])
+    assert.equal(graph.modules.length, 1)
+    assert.equal(graph.modules[0]!.calls.length, 1)
+    assert.equal(graph.modules[0]!.calls[0]!.method, 'style')
+})
+
+test('configured TX facade identity stays canonical across graph directories', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        'src/tx-facade.ts': [
+            'export const tx = {',
+            '  style(value: unknown) { return value },',
+            '};',
+            '',
+        ].join('\n'),
+        'src/App.ts': 'import "./nested/View";\n',
+        'src/nested/View.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const style = tx.style({ display: "flex" });',
+            '',
+        ].join('\n'),
+    })
+    const app = path.join(root, 'src/App.ts')
+    const viewFile = path.join(root, 'src/nested/View.ts')
+    for (const entries of [
+        [app, viewFile],
+        [viewFile, app],
+    ]) {
+        const graph = await createTypeScriptFrontend().analyzeGraph(entries, {
+            entryId: 'app',
+            txModule: '../tx-facade',
+        })
+        const view = graph.modules.find((module) =>
+            module.fileName.endsWith('View.ts')
+        )
+        assert.ok(view)
+        assert.equal(view.calls.length, 0)
+        assert.equal(
+            graph.modules.some((module) =>
+                module.fileName.endsWith('src/tx-facade.ts')
+            ),
+            true
+        )
+    }
+})
+
+test('generated TX entry facades remain external markers and are not traversed as user source', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': [
+            'export const tx = {} as any;',
+            'export const themeManifest = JSON.parse(globalThis.__TX_THEME__);',
+            '',
+        ].join('\n'),
+        'src/design.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const tokens = tx.defineTokens({ color: { surface: tx.token() } });',
+            'export const theme = tx.createTheme(tokens, { color: { surface: ["#fff", "#111"] } });',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph(
+        [path.join(root, 'src/design.ts')],
+        {
+            entryId: 'app',
+            txModule: '../tx-facade',
+        }
+    )
+    assert.equal(graph.diagnostics.length, 0)
+    assert.deepEqual(
+        graph.modules.map((module) => path.basename(module.fileName)),
+        ['design.ts']
+    )
+    assert.equal(
+        graph.modules[0]!.calls.some((call) => call.method === 'defineTokens'),
+        true
+    )
+    assert.equal(
+        graph.modules[0]!.calls.some((call) => call.method === 'createTheme'),
+        true
+    )
+})
+
+test('default-exported and nested TX declarations are rejected with TX1003', async () => {
+    const frontend = createTypeScriptFrontend()
+    const defaultExport = await frontend.analyzeModule({
+        fileName: '/virtual/default-export.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export default tx.defineTokens({ color: { surface: tx.token() } });',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(defaultExport.calls.length, 0)
+    assert.equal(
+        defaultExport.diagnostics.some((item) => item.code === 'TX1003'),
+        true
+    )
+
+    const nestedBundle = await frontend.analyzeModule({
+        fileName: '/virtual/nested-bundle.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export const bundle = {',
+            '  tokens: tx.defineTokens({ color: { surface: tx.token() } }),',
+            '};',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(nestedBundle.calls.length, 0)
+    assert.equal(
+        nestedBundle.diagnostics.some((item) => item.code === 'TX1003'),
+        true
+    )
+
+    const exportedObject = await frontend.analyzeModule({
+        fileName: '/virtual/exported-object.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export const styles = tx.create({',
+            '  root: { display: "flex" },',
+            '});',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(exportedObject.diagnostics.length, 0)
+    assert.equal(exportedObject.calls.length, 1)
+})
+
+test('compile-time enum members evaluate as static string and number values', async () => {
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: '/virtual/enum-theme.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export enum Brand {',
+            '  blue = "#315efb",',
+            '  ink = "#111318",',
+            '}',
+            'export enum Level {',
+            '  sm,',
+            '  md,',
+            '  lg,',
+            '}',
+            'export enum Referencing {',
+            '  base = 100,',
+            '  derived = base,',
+            '  next,',
+            '}',
+            'export const tokens = tx.defineTokens({',
+            '  color: { brand: tx.token() },',
+            '  spacing: { controlX: tx.token() },',
+            '});',
+            'export const theme = tx.createTheme(tokens, {',
+            '  color: { brand: Brand.blue },',
+            '  spacing: { controlX: `${Level.lg}px` },',
+            '});',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.equal(result.diagnostics.length, 0)
+    const theme = result.calls.find((call) => call.method === 'createTheme')
+    assert.ok(theme)
+    const values = theme.value as unknown as {
+        readonly values: {
+            readonly fields: readonly {
+                readonly key: string
+                readonly value: {
+                    readonly fields: readonly {
+                        readonly key: string
+                        readonly value: unknown
+                    }[]
+                }
+            }[]
+        }
+    }
+    assert.ok('values' in values && typeof values.values === 'object')
+    const color = values.values.fields.find((field) => field.key === 'color')!
+    assert.ok(color)
+    const brand = color.value.fields.find((field) => field.key === 'brand')!
+    assert.ok(brand)
+    assert.equal(brand.value, '#315efb')
+    const spacing = values.values.fields.find(
+        (field) => field.key === 'spacing'
+    )!
+    assert.ok(spacing)
+    const controlX = spacing.value.fields.find(
+        (field) => field.key === 'controlX'
+    )!
+    assert.ok(controlX)
+    assert.equal(controlX.value, '2px')
+})
+
+test('invalid enum forms fail closed inside TX declarations', async () => {
+    const frontend = createTypeScriptFrontend()
+    const cases = [
+        {
+            name: 'ambient-enum',
+            source: [
+                'import { tx } from "./tx-facade";',
+                'declare enum E { A = "a" }',
+                'export const style = tx.style({ color: E.A });',
+            ].join('\n'),
+        },
+        {
+            name: 'unknown-member',
+            source: [
+                'import { tx } from "./tx-facade";',
+                'enum E { A = "a" }',
+                'export const style = tx.style({ color: E.B });',
+            ].join('\n'),
+        },
+        {
+            name: 'string-then-auto',
+            source: [
+                'import { tx } from "./tx-facade";',
+                'enum E { A = "a", B }',
+                'export const style = tx.style({ display: "flex" });',
+                'export const value = tx.condition(E.B);',
+            ].join('\n'),
+        },
+        {
+            name: 'non-static-value',
+            source: [
+                'import { tx } from "./tx-facade";',
+                'enum E { A = {} as const }',
+                'export const style = tx.style({ display: "flex" });',
+                'export const value = tx.condition(E.A);',
+            ].join('\n'),
+        },
+    ]
+    for (const item of cases) {
+        const result = await frontend.analyzeModule({
+            fileName: `/virtual/enum-invalid-${item.name}.ts`,
+            source: item.source,
+            entryId: 'app',
+            txModule: './tx-facade',
+            resolveModule: virtualFacadeResolver('./tx-facade'),
+        })
+        assert.equal(
+            result.diagnostics.some((entry) =>
+                ['TX1001', 'TX1004'].includes(entry.code)
+            ),
+            true,
+            item.name
+        )
+    }
+})
+
+test('V1 root markers evaluate to exact raw/utilities/cssValue/variant/variable/contract values', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/v1.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const tokens = tx.defineTokens({ color: { surface: tx.token() } });',
+            'export const rawScalar = tx.css.raw("bg-[#fff]");',
+            'export const rawArray = ["ring-2", tx.css.raw("ring-[#93c5fd]")];',
+            'export const styles = tx.style({',
+            '  backgroundColor: tx.css.raw("bg-[#f8fafc]"),',
+            '  boxShadow: rawArray,',
+            '  utilities: "antialiased",',
+            '  $hover: { utilities: ["content-auto", "sr-only"] },',
+            '});',
+            'export const value = tx.css.cssValue`color: ${tokens.color.surface}`;',
+            'export const marker = tx.condition("[&>svg]");',
+            'export const progress = tx.css.variable("width", { name: "progress" });',
+            'export const sx = tx.defineStyleContract("@acme/Button.xstyle", { families: ["backgroundColor"] });',
+            'export const certified = sx.style({ backgroundColor: "bg-red-500" });',
+            'export const composed = tx.compose(styles);',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/v1.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    const raw = result.exports.rawScalar as {
+        readonly kind: 'raw-candidate'
+        readonly candidate: string
+    }
+    assert.equal(raw.kind, 'raw-candidate')
+    assert.equal(raw.candidate, 'bg-[#fff]')
+
+    const styles = result.exports.styles as unknown as {
+        readonly kind: 'call-marker'
+        readonly args: readonly [
+            {
+                readonly fields: readonly {
+                    readonly key: string
+                    readonly value: unknown
+                }[]
+            },
+        ]
+    }
+    const styleFields = styles.args[0].fields
+    const utilities = styleFields.find((field) => field.key === 'utilities')
+    assert.equal(utilities?.value, 'antialiased')
+    const hover = styleFields.find((field) => field.key === '$hover')
+    assert.ok(hover && typeof hover.value === 'object')
+    const hoverFields = (
+        hover.value as {
+            readonly fields: readonly {
+                readonly key: string
+                readonly value: unknown
+            }[]
+        }
+    ).fields
+    const hoverUtilities = hoverFields.find(
+        (field) => field.key === 'utilities'
+    )
+    assert.ok(hoverUtilities && typeof hoverUtilities.value === 'object')
+    assert.deepEqual(
+        (hoverUtilities.value as { readonly items: readonly string[] }).items,
+        ['content-auto', 'sr-only']
+    )
+
+    assert.equal(
+        (result.exports.value as { readonly kind: string }).kind,
+        'css-expression'
+    )
+    assert.equal(
+        (result.exports.marker as { readonly kind: string }).kind,
+        'condition'
+    )
+    const variable = result.exports.progress as {
+        readonly kind: 'variable'
+        readonly name: string
+        readonly stableKey: string
+    }
+    assert.equal(variable.kind, 'variable')
+    assert.equal(variable.name, 'progress')
+    assert.equal(variable.stableKey, 'app:progress:width')
+
+    const contract = result.exports.sx as {
+        readonly kind: 'contract'
+        readonly name: string
+        readonly module: string
+        readonly declarationName: string
+        readonly exportName: string
+        readonly config: {
+            readonly fields: readonly { readonly key: string }[]
+        }
+    }
+    assert.equal(contract.kind, 'contract')
+    assert.equal(contract.name, '@acme/Button.xstyle')
+    assert.equal(contract.declarationName, 'sx')
+    assert.equal(contract.exportName, 'sx')
+    assert.ok(contract.module.endsWith('v1.ts'))
+    assert.ok(contract.config.fields.some((field) => field.key === 'families'))
+
+    const certifiedCall = result.calls.find(
+        (call) => call.method === 'contract.style'
+    )
+    assert.ok(certifiedCall)
+    assert.equal(
+        (
+            certifiedCall.value as {
+                readonly contractValue?: { readonly name: string }
+                readonly contractReference?: string
+            }
+        ).contractValue?.name,
+        '@acme/Button.xstyle'
+    )
+    assert.match(
+        (
+            certifiedCall.value as {
+                readonly contractReference?: string
+            }
+        ).contractReference ?? '',
+        /#sx$/u
+    )
+    assert.equal(
+        result.calls.filter(
+            (call) => (call.method as string) === 'contract.accept'
+        ).length,
+        0
+    )
+})
+
+test('V1 style contracts resolve exact local/imported/barrel receivers and module origins', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/contracts-a.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const sx = tx.defineStyleContract("@acme/Button.xstyle", { families: ["backgroundColor"] });',
+            '',
+        ].join('\n'),
+        'src/contracts-b.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const sx = tx.defineStyleContract("@acme/Other.xstyle", { families: ["display"] });',
+            '',
+        ].join('\n'),
+        'src/barrel.ts': ['export { sx } from "./contracts-a.js";', ''].join(
+            '\n'
+        ),
+        'src/App.ts': [
+            'import { tx } from "../tx-facade";',
+            'import { sx as buttonSx } from "./contracts-a";',
+            'import { sx as otherSx } from "./contracts-b";',
+            'import { sx as barrelSx } from "./barrel";',
+            'export const a = buttonSx.style({ backgroundColor: "bg-red-500" });',
+            'export const b = otherSx.style({ display: "flex" });',
+            'export const c = barrelSx.style({ backgroundColor: "bg-red-500" });',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.deepEqual(graph.diagnostics, [])
+    const app = graph.modules.find((module) =>
+        module.fileName.endsWith('App.ts')
+    )
+    assert.ok(app)
+    const styles = app.calls.filter((call) => call.method === 'contract.style')
+    assert.equal(styles.length, 3)
+    const references = styles.map(
+        (call) =>
+            (call.value as { readonly contractReference?: string })
+                .contractReference
+    )
+    const names = styles.map(
+        (call) =>
+            (
+                call.value as {
+                    readonly contractValue?: { readonly name: string }
+                }
+            ).contractValue?.name
+    )
+    assert.deepEqual(
+        [...new Set(references)].sort(),
+        [
+            `${path.join(root, 'src/contracts-a.ts')}#sx`,
+            `${path.join(root, 'src/contracts-b.ts')}#sx`,
+        ].sort()
+    )
+    assert.deepEqual(
+        [...new Set(names)].sort(),
+        ['@acme/Button.xstyle', '@acme/Other.xstyle'].sort()
+    )
+    assert.equal(styles.length, 3)
+})
+
+test('named variable stable key is source-position independent', async (t) => {
+    const frontend = createTypeScriptFrontend()
+    const first = await frontend.analyzeModule({
+        fileName: '/virtual/variable-a.ts',
+        source: [
+            'import { tx } from "../tx-facade";',
+            'export const progress = tx.css.variable("width", { name: "progress" });',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    const second = await frontend.analyzeModule({
+        fileName: '/virtual/variable-b.ts',
+        source: [
+            '// preceding source movement',
+            '',
+            'import { tx } from "../tx-facade";',
+            'export const progress = tx.css.variable("width", { name: "progress" });',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    assert.equal(
+        (first.exports.progress as { readonly stableKey: string }).stableKey,
+        (second.exports.progress as { readonly stableKey: string }).stableKey
+    )
+    assert.equal(
+        (second.exports.progress as { readonly stableKey: string }).stableKey,
+        'app:progress:width'
+    )
+})
+
+test('tx.css group normalizes to flat static values and variable.set resolves through props only', async () => {
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: '/virtual/css-group.ts',
+        source: [
+            'import { tx } from "../tx-facade";',
+            'export const raw = tx.css.raw("bg-[#fff]");',
+            'export const value = tx.css.cssValue`color: red`;',
+            'export const shadow = tx.css.shadow(["0 1px 2px rgb(0 0 0 / 0.1)"]);',
+            'export const bezier = tx.css.cubicBezier(0.2, 0, 0, 1);',
+            'export const animation = tx.css.animation({ value: "spin 1s linear infinite", keyframes: { to: { transform: "rotate(360deg)" } } });',
+            'export const progress = tx.css.variable("width", { name: "progress" });',
+            'export const resolved = tx.props(progress.set("50%"));',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(
+        (result.exports.raw as { readonly kind: string }).kind,
+        'raw-candidate'
+    )
+    assert.equal(
+        (
+            result.exports.raw as {
+                readonly candidate: string
+            }
+        ).candidate,
+        'bg-[#fff]'
+    )
+    assert.equal(
+        (result.exports.value as { readonly kind: string }).kind,
+        'css-expression'
+    )
+    assert.deepEqual(
+        (result.exports.shadow as { readonly layers: readonly string[] })
+            .layers,
+        ['0 1px 2px rgb(0 0 0 / 0.1)']
+    )
+    assert.deepEqual(
+        (
+            result.exports.bezier as {
+                readonly values: readonly number[]
+            }
+        ).values,
+        [0.2, 0, 0, 1]
+    )
+    assert.equal(
+        (result.exports.animation as { readonly kind: string }).kind,
+        'animation-resource'
+    )
+    const variable = result.exports.progress as {
+        readonly kind: 'variable'
+        readonly channel: string
+        readonly name: string
+        readonly stableKey: string
+    }
+    assert.equal(variable.kind, 'variable')
+    assert.equal(variable.channel, 'width')
+    assert.equal(variable.name, 'progress')
+    assert.equal(variable.stableKey, 'app:progress:width')
+    const resolved = result.exports.resolved as {
+        readonly kind: 'call-marker'
+        readonly args: readonly unknown[]
+    }
+    assert.equal(resolved.kind, 'call-marker')
+    assert.equal(
+        (
+            resolved.args[0] as {
+                readonly kind: string
+                readonly value: string
+            }
+        ).kind,
+        'variable-binding'
+    )
+    assert.equal(
+        (
+            resolved.args[0] as {
+                readonly value: string
+            }
+        ).value,
+        '50%'
+    )
+
+    const rejected = await frontend.analyzeModule({
+        fileName: '/virtual/css-group-reject.ts',
+        source: [
+            'import { tx } from "../tx-facade";',
+            'const progress = tx.css.variable("width", { name: "progress" });',
+            'export const bad = tx.compose(progress.set("50%"));',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    assert.equal(
+        rejected.diagnostics.some(
+            (item) =>
+                item.code === 'TX1001' &&
+                item.message.includes('rejects variable bindings')
+        ),
+        true
+    )
+})
+
+test('inline tx.css.variable(...).set(...) chain resolves through props and is rejected by compose/className', async () => {
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: '/virtual/css-group-inline-set.ts',
+        source: [
+            'import { tx } from "../tx-facade";',
+            'export const resolved = tx.props(tx.css.variable("width", { name: "progress" }).set("50%"));',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    assert.equal(result.diagnostics.length, 0)
+    const resolved = result.exports.resolved as {
+        readonly kind: string
+        readonly args: readonly unknown[]
+    }
+    assert.equal(resolved.kind, 'call-marker')
+    assert.equal(
+        (
+            resolved.args[0] as {
+                readonly kind: string
+                readonly value: string
+            }
+        ).kind,
+        'variable-binding'
+    )
+    assert.equal(
+        (
+            resolved.args[0] as {
+                readonly value: string
+            }
+        ).value,
+        '50%'
+    )
+
+    const rejected = await frontend.analyzeModule({
+        fileName: '/virtual/css-group-inline-set-reject.ts',
+        source: [
+            'import { tx } from "../tx-facade";',
+            'export const viaCompose = tx.compose(tx.css.variable("width", { name: "progress" }).set("50%"));',
+            'export const viaClassName = tx.className(tx.css.variable("width", { name: "progress" }).set("50%"));',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    assert.equal(
+        rejected.diagnostics.some(
+            (item) =>
+                item.code === 'TX1001' &&
+                item.message.includes('compose rejects variable bindings')
+        ),
+        true
+    )
+    assert.equal(
+        rejected.diagnostics.some(
+            (item) =>
+                item.code === 'TX1001' &&
+                item.message.includes('className rejects variable bindings')
+        ),
+        true
+    )
+})
+
+test('V1 frontend hard-fails every unknown root/contract method; a flat tx.css helper names its tx.css method', async () => {
+    const frontend = createTypeScriptFrontend()
+    const cases = [
+        {
+            name: 'utility',
+            source: 'import { tx } from "../tx-facade"; export const s = tx.style({ backgroundColor: tx.utility("bg-[#fff]") });',
+            migration: 'Unsupported TX API method utility',
+        },
+        {
+            name: 'utilities',
+            source: 'import { tx } from "../tx-facade"; export const s = tx.style({ utilities: tx.utilities("antialiased") });',
+            migration: 'Unsupported TX API method utilities',
+        },
+        // negative migration fixture: legacy tx.css tag and removed flat CSS helpers reject with TX1006
+        {
+            name: 'css',
+            source: 'import { tx } from "../tx-facade"; export const value = tx.css`color: red`;',
+            migration: 'tx.css.<method>',
+        },
+        {
+            name: 'vars',
+            source: 'import { tx } from "../tx-facade"; export const value = tx.vars(false);',
+            migration: 'Unsupported TX API method vars',
+        },
+        {
+            name: 'resolve',
+            source: 'import { tx } from "../tx-facade"; export const value = tx.resolve(false);',
+            migration: 'Unsupported TX API method resolve',
+        },
+        {
+            name: 'contract',
+            source: 'import { tx } from "../tx-facade"; export const sx = tx.contract({ families: ["display"] });',
+            migration: 'Unsupported TX API method contract',
+        },
+        {
+            name: 'flat-raw',
+            source: 'import { tx } from "../tx-facade"; export const r = tx.raw("bg-[#fff]");',
+            migration: 'did you mean tx.css.raw?',
+        },
+        {
+            name: 'flat-css-value',
+            source: 'import { tx } from "../tx-facade"; export const v = tx.cssValue`color: red`;',
+            migration: 'did you mean tx.css.cssValue?',
+        },
+        {
+            name: 'flat-shadow',
+            source: 'import { tx } from "../tx-facade"; export const s = tx.shadow(["0 1px 2px rgb(0 0 0 / 0.1)"]);',
+            migration: 'did you mean tx.css.shadow?',
+        },
+        {
+            name: 'flat-cubic-bezier',
+            source: 'import { tx } from "../tx-facade"; export const c = tx.cubicBezier(0.2, 0, 0, 1);',
+            migration: 'did you mean tx.css.cubicBezier?',
+        },
+        {
+            name: 'flat-animation',
+            source: 'import { tx } from "../tx-facade"; export const a = tx.animation({ value: "spin 1s linear infinite", keyframes: { to: { transform: "rotate(360deg)" } } });',
+            migration: 'did you mean tx.css.animation?',
+        },
+        {
+            name: 'flat-variable',
+            source: 'import { tx } from "../tx-facade"; export const p = tx.variable("width", { name: "progress" });',
+            migration: 'did you mean tx.css.variable?',
+        },
+        {
+            name: 'css-namespace-call',
+            source: 'import { tx } from "../tx-facade"; export const v = tx.css("color: red");',
+            migration: 'tx.css.<method>',
+        },
+        {
+            name: 'css-namespace-tag',
+            source: 'import { tx } from "../tx-facade"; export const v = tx.css`color: red`;',
+            migration: 'tx.css.<method>',
+        },
+    ]
+    for (const item of cases) {
+        const result = await frontend.analyzeModule({
+            fileName: `/virtual/legacy-${item.name}.ts`,
+            source: item.source,
+            entryId: 'app',
+            txModule: '../tx-facade',
+            resolveModule: virtualFacadeResolver('../tx-facade'),
+        })
+        assert.equal(
+            result.diagnostics.some(
+                (diagnostic) =>
+                    diagnostic.code === 'TX1006' &&
+                    diagnostic.message.includes(item.migration)
+            ),
+            true,
+            item.name
+        )
+    }
+
+    const contractSource = [
+        'import { tx } from "../tx-facade";',
+        'export const sx = tx.defineStyleContract("@acme/sx", { families: ["display"] });',
+        'export const bad = tx.props(sx.create({ root: { display: "flex" } }));',
+        'export const bad2 = tx.props(sx.fragment({ display: "flex" }));',
+        'export const bad3 = tx.props(sx.compose(false));',
+        'export const bad4 = tx.props(sx.adopt(false));',
+        '',
+    ].join('\n')
+    const contractResult = await frontend.analyzeModule({
+        fileName: '/virtual/legacy-contract-methods.ts',
+        source: contractSource,
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    for (const legacy of ['create', 'fragment', 'compose', 'adopt']) {
+        assert.equal(
+            contractResult.diagnostics.some(
+                (diagnostic) =>
+                    diagnostic.code === 'TX1006' &&
+                    diagnostic.message.includes(legacy)
+            ),
+            true,
+            legacy
+        )
+    }
+})
+
+test('V1 frontend rejects invalid variable/variant/raw/contract argument shapes', async () => {
+    const frontend = createTypeScriptFrontend()
+    const cases = [
+        {
+            name: 'missing-variable-name',
+            source: 'import { tx } from "../tx-facade"; export const p = tx.css.variable("width");',
+            code: 'TX1001',
+        },
+        {
+            name: 'empty-variable-name',
+            source: 'import { tx } from "../tx-facade"; export const p = tx.css.variable("width", { name: "" });',
+            code: 'TX1001',
+        },
+        {
+            name: 'whitespace-variable-name',
+            source: 'import { tx } from "../tx-facade"; export const p = tx.css.variable("width", { name: "   " });',
+            code: 'TX1001',
+        },
+        {
+            name: 'dynamic-variable-name',
+            source: 'import { tx } from "../tx-facade"; const name = pick(); export const p = tx.css.variable("width", { name });',
+            code: 'TX1007',
+        },
+        {
+            name: 'variant-metadata',
+            source: 'import { tx } from "../tx-facade"; export const v = tx.condition("[&>svg]", { target: "descendant" });',
+            code: 'TX1102',
+        },
+        {
+            name: 'variant-compound',
+            source: 'import { tx } from "../tx-facade"; export const v = tx.condition("md:hover");',
+            code: 'TX1102',
+        },
+        {
+            name: 'raw-empty',
+            source: 'import { tx } from "../tx-facade"; export const r = tx.css.raw("");',
+            code: 'TX1001',
+        },
+        {
+            name: 'raw-multi',
+            source: 'import { tx } from "../tx-facade"; export const r = tx.css.raw("a", "b");',
+            code: 'TX1001',
+        },
+        {
+            name: 'empty-utilities',
+            source: 'import { tx } from "../tx-facade"; export const s = tx.style({ utilities: [] });',
+            code: 'TX1001',
+        },
+        {
+            name: 'nested-utilities',
+            source: 'import { tx } from "../tx-facade"; export const s = tx.style({ utilities: [["antialiased"]] });',
+            code: 'TX1001',
+        },
+        {
+            name: 'contract-missing-name',
+            source: 'import { tx } from "../tx-facade"; export const sx = tx.defineStyleContract({ families: ["display"] });',
+            code: 'TX1001',
+        },
+        {
+            name: 'contract-empty-name',
+            source: 'import { tx } from "../tx-facade"; export const sx = tx.defineStyleContract("", { families: ["display"] });',
+            code: 'TX1001',
+        },
+        {
+            name: 'contract-missing-config',
+            source: 'import { tx } from "../tx-facade"; export const sx = tx.defineStyleContract("@acme/sx");',
+            code: 'TX1001',
+        },
+    ]
+    for (const item of cases) {
+        const result = await frontend.analyzeModule({
+            fileName: `/virtual/invalid-${item.name}.ts`,
+            source: item.source,
+            entryId: 'app',
+            txModule: '../tx-facade',
+            resolveModule: virtualFacadeResolver('../tx-facade'),
+        })
+        assert.equal(
+            result.diagnostics.some(
+                (diagnostic) => diagnostic.code === item.code
+            ),
+            true,
+            item.name
+        )
+    }
+})
+
+test('V1 contract receiver stays exact and rejects optional/dynamic/unresolved/removed-method misuse', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/contracts.ts': [
+            'import { tx } from "../tx-facade";',
+            'export const sx = tx.defineStyleContract("@acme/Button.xstyle", { families: ["display"] });',
+            'export const sy = tx.defineStyleContract("@acme/Other.xstyle", { families: ["display"] });',
+            '',
+        ].join('\n'),
+        'src/App.ts': [
+            'import { tx } from "../tx-facade";',
+            'import { sx, sy } from "./contracts";',
+            'const holder = { sx };',
+            'export const optional = tx.props(sx?.style({ display: "flex" }));',
+            'export const dynamic = tx.props(holder.sx.style({ display: "flex" }));',
+            'export const escaped = tx.props((sx as unknown as { style: Function }).style({ display: "flex" }));',
+            'export const nested = tx.props(sx.style({ display: "flex" }).style);',
+            'export const removedAccept = tx.props(sx.accept(tx.style({ display: "flex" })));',
+            'export const styleString = tx.props(sx.style("not-an-object"));',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const app = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/App.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.ok(
+        app.diagnostics.some(
+            (diagnostic) =>
+                diagnostic.code === 'TX1006' &&
+                diagnostic.message.includes('must be invoked directly')
+        ),
+        'optional contract call must fail'
+    )
+    for (const code of ['TX1007', 'TX1004', 'TX1001']) {
+        assert.ok(
+            app.diagnostics.some((diagnostic) => diagnostic.code === code),
+            `expected ${code}`
+        )
+    }
+    assert.ok(
+        app.diagnostics.some(
+            (diagnostic) =>
+                diagnostic.code === 'TX1006' &&
+                diagnostic.message.includes(
+                    'Unsupported contract method sx.accept; a contract has style()'
+                )
+        ),
+        'contract.accept no longer exists'
+    )
+})
+
+test('module-scope tx output in JSX, class strings and props spreads is runtime code, not a static declaration', async () => {
+    const frontend = createTypeScriptFrontend()
+    const head = [
+        'import { tx } from "../tx-facade";',
+        'const s = tx.create({ a: { display: "flex" }, icon: { display: "block" } });',
+    ]
+    for (const body of [
+        'export const Empty = <p {...tx.props(s.a)}>Nothing</p>;',
+        'export const icons = { ok: <span {...tx.props(s.a)} /> };',
+        'export const icon = <svg className={tx.className(s.icon)} />;',
+        'const rowCls = tx.className(s.a);\nexport function Row({ className }: { className: string }) { return <div className={`${rowCls} ${className}`} />; }',
+        'const iconProps = tx.props(s.icon);\nexport function Icon() { return <svg {...iconProps} />; }',
+        'export const Merged = <p {...tx.props(tx.compose(s.a, s.icon))} />;',
+        'const sx = tx.defineStyleContract("@acme/Hoisted.xstyle", { families: ["display"] });\nconst certified = sx.style({ display: "flex" });\nexport const Certified = <p {...tx.props(certified)} />;',
+    ]) {
+        const result = await frontend.analyzeModule({
+            fileName: '/virtual/hoisted.tsx',
+            source: [...head, body, ''].join('\n'),
+            entryId: 'app',
+            txModule: '../tx-facade',
+            resolveModule: virtualFacadeResolver('../tx-facade'),
+        })
+        assert.deepEqual(result.diagnostics, [], body)
+    }
+    // A contract call in runtime output is not certified, so it is rejected.
+    const inline = await frontend.analyzeModule({
+        fileName: '/virtual/hoisted.tsx',
+        source: [
+            ...head,
+            'const sx = tx.defineStyleContract("@acme/Hoisted.xstyle", { families: ["display"] });',
+            'export const Certified = <p {...tx.props(sx.style({ display: "flex" }))} />;',
+            '',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+        resolveModule: virtualFacadeResolver('../tx-facade'),
+    })
+    // TX1003 for the uncertified call; TX1504 because the exported JSX that
+    // holds it cannot be a static declaration (the same for an inline
+    // tx.style(...) in module-scope output).
+    assert.deepEqual(
+        inline.diagnostics.map((diagnostic) => diagnostic.code),
+        ['TX1003', 'TX1504']
+    )
+})
+
+test('tx.member evaluates to a member reference of a token or variable', async () => {
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: '/virtual/member.ts',
+        source: [
+            'import { tx } from "./tx-facade";',
+            'export const tokens = tx.defineTokens({ spacing: { control: tx.token() } });',
+            'const pad = tx.css.variable("padding", { name: "pad" });',
+            'export const style = tx.style({ padding: [tx.member("paddingInline", tokens.spacing.control), tx.member("paddingTop", pad.ref)] });',
+        ].join('\n'),
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: virtualFacadeResolver('./tx-facade'),
+    })
+    assert.deepEqual(result.diagnostics, [])
+    const style = result.exports.style as unknown as {
+        readonly args: readonly [
+            {
+                readonly fields: readonly {
+                    readonly value: {
+                        readonly items: readonly {
+                            readonly kind: string
+                            readonly channel: string
+                            readonly value: { readonly kind: string }
+                        }[]
+                    }
+                }[]
+            },
+        ]
+    }
+    assert.deepEqual(
+        style.args[0].fields[0]!.value.items.map((item) => [
+            item.kind,
+            item.channel,
+            item.value.kind,
+        ]),
+        [
+            ['member-ref', 'paddingInline', 'token-ref'],
+            ['member-ref', 'paddingTop', 'variable-ref'],
+        ]
+    )
+    for (const call of [
+        'tx.member("paddingTop", "pt-2")',
+        'tx.member("paddingTop")',
+        'tx.member("", tokens.spacing.control)',
+    ]) {
+        const rejected = await frontend.analyzeModule({
+            fileName: '/virtual/member-invalid.ts',
+            source: [
+                'import { tx } from "./tx-facade";',
+                'export const tokens = tx.defineTokens({ spacing: { control: tx.token() } });',
+                `export const style = tx.style({ padding: ${call} });`,
+            ].join('\n'),
+            entryId: 'app',
+            txModule: './tx-facade',
+            resolveModule: virtualFacadeResolver('./tx-facade'),
+        })
+        assert.equal(
+            rejected.diagnostics.some((entry) => entry.code === 'TX1001'),
+            true,
+            call
+        )
+    }
+})
+
+test('a read of a name a tx.create() sheet does not declare is TX1004, located, with the nearest style', async () => {
+    const frontend = createTypeScriptFrontend()
+    const analyze = (body: string) =>
+        frontend.analyzeModule({
+            fileName: '/virtual/sheet-reads.tsx',
+            source: [
+                'import { tx } from "../tx-facade";',
+                'const c = tx.create({ one: { margin: "m-2" }, title: { display: "flex" } });',
+                body,
+                '',
+            ].join('\n'),
+            entryId: 'app',
+            txModule: '../tx-facade',
+            resolveModule: virtualFacadeResolver('../tx-facade'),
+        })
+    // Inside a component body, where the call stays a runtime merge: the
+    // missing key would be undefined at run time.
+    const missing = await analyze(
+        'export const X = () => <div {...tx.props(c.one, c.two)} />;'
+    )
+    const error = missing.diagnostics.find((item) => item.code === 'TX1004')
+    assert.ok(error, JSON.stringify(missing.diagnostics))
+    assert.match(
+        error.message,
+        /c\.two is not a style of c; its styles are one, title/u
+    )
+    // The name read, `two`.
+    assert.deepEqual([error.location?.line, error.location?.column], [3, 51])
+    const typo = await analyze(
+        'export const Y = () => <h1 className={tx.className(c.titel)} />;'
+    )
+    assert.equal(
+        typo.diagnostics.find((item) => item.code === 'TX1004')
+            ?.suggestedResolution,
+        'Did you mean c.title?'
+    )
+    // Declared styles, and a member of an object that is no sheet, pass.
+    for (const body of [
+        'export const Z = () => <div {...tx.props(c.one, c.title)} />;',
+        'const plain = { a: 1 };\nexport const n = plain.b;',
+    ]) {
+        const result = await analyze(body)
+        assert.deepEqual(result.diagnostics, [], body)
+    }
+})

@@ -1,0 +1,4 @@
+import { defineConfig } from '@tailwind-x/core/config'
+import { createExampleConfig } from '#tx-example-config'
+
+export default defineConfig(createExampleConfig())

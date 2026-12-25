@@ -1,0 +1,44 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+    type ParityScenarioDefinition,
+    parityScenario,
+    parityScenarios,
+} from '../../scenarios/catalog.js'
+import '../styles.css'
+import { AdminPlaygroundApp } from './AdminPlaygroundApp.js'
+
+declare global {
+    interface Window {
+        txPlaygroundCatalog?: readonly ParityScenarioDefinition[]
+    }
+}
+
+const container = document.querySelector('#root')
+if (!(container instanceof HTMLElement)) {
+    throw new Error('Tailwind-X Admin Playground root element is missing')
+}
+
+const pageInstance =
+    typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`
+const requestedId = new URLSearchParams(window.location.search).get('scenario')
+const scenario = requestedId === null ? null : parityScenario(requestedId)
+if (scenario?.entry !== undefined && scenario.entry !== 'admin') {
+    throw new Error(
+        `Scenario ${scenario.id} belongs to ${scenario.entry}, not the admin entry`
+    )
+}
+
+window.txPlaygroundCatalog = parityScenarios
+
+createRoot(container).render(
+    <StrictMode>
+        <AdminPlaygroundApp
+            pageInstance={pageInstance}
+            catalog={parityScenarios}
+            scenario={scenario}
+        />
+    </StrictMode>
+)

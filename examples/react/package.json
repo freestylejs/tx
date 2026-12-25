@@ -1,0 +1,27 @@
+{
+    "name": "@tx-examples/react",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Live showcase: a React and Vite app with two independent entries (app and admin), tokens, themes, recipes, slot recipes, style contracts, dynamic values and a scenario catalogue.",
+    "scripts": {
+        "dev": "vite --host 127.0.0.1",
+        "build": "vite build",
+        "preview": "vite preview --host 127.0.0.1",
+        "typecheck": "tx prepare && tsc --noEmit -p tsconfig.json"
+    },
+    "dependencies": {
+        "@tailwind-x/runtime": "workspace:^",
+        "react": "19.2.0",
+        "react-dom": "19.2.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/oxide": "4.3.5",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "@tailwind-x/core": "workspace:^",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.0.2",
+        "vite": "8.3.4"
+    }
+}

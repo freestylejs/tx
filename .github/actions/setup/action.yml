@@ -1,0 +1,23 @@
+name: Set up the workspace
+description: pnpm (the root packageManager), Node.js and the locked dependencies. Check out the repository first.
+
+inputs:
+    node-version:
+        description: A Node.js version; the one in .nvmrc when empty
+        default: ''
+    cache:
+        description: Restore the pnpm store cache; 'false' in every job whose output is released
+        default: 'true'
+
+runs:
+    using: composite
+    steps:
+        - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          with:
+              node-version: ${{ inputs.node-version }}
+              node-version-file: ${{ inputs.node-version == '' && '.nvmrc' || '' }}
+              cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
+              package-manager-cache: false
+        - run: pnpm install --frozen-lockfile
+          shell: bash

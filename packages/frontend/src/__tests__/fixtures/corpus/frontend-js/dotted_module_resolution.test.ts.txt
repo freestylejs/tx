@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'vitest'
+import { createTypeScriptFrontend } from '../src/index.js'
+
+test('extensionless imports resolve dotted module names such as design.tokens.ts', async (t) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'tx-frontend-dotted-'))
+    try {
+        await mkdir(path.join(root, 'src'))
+        await writeFile(
+            path.join(root, 'src/design.tokens.ts'),
+            'import { tx } from "@tailwind-x/core";\nexport const tokens = tx.defineTokens({ color: { surface: tx.token() } });\n'
+        )
+        await writeFile(
+            path.join(root, 'src/design.theme.ts'),
+            'import { tx } from "@tailwind-x/core";\nimport { tokens } from "./design.tokens";\nexport const theme = tx.createTheme(tokens, { color: { surface: ["#fff", "#000"] } });\n'
+        )
+
+        const frontend = createTypeScriptFrontend()
+        const result = await frontend.analyzeGraph(
+            [path.join(root, 'src/design.theme.ts')],
+            { entryId: 'app', txModule: '../tx-facade' }
+        )
+
+        const diagnostics = result.diagnostics.filter((diagnostic) =>
+            diagnostic.code.startsWith('TX')
+        )
+        assert.deepEqual(diagnostics, [])
+        assert.ok(
+            result.modules.some((module) =>
+                module.fileName.endsWith('design.tokens.ts')
+            )
+        )
+    } finally {
+        await rm(root, { recursive: true, force: true })
+    }
+})
+
+test('extensionless imports resolve every supported source extension', async (t) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'tx-frontend-ext-'))
+    try {
+        const variants = (extension: string) =>
+            `import { tx } from "@tailwind-x/core";\nexport const dataOpen = tx.condition("data-[state=open]");\n`
+        for (const extension of [
+            'ts',
+            'tsx',
+            'js',
+            'jsx',
+            'mjs',
+            'cjs',
+            'mts',
+            'cts',
+        ]) {
+            await mkdir(path.join(root, extension))
+            await writeFile(
+                path.join(root, extension, `v.${extension}`),
+                variants(extension)
+            )
+            await writeFile(
+                path.join(root, extension, 'consumer.ts'),
+                `import { tx } from "@tailwind-x/core";\nimport { dataOpen } from "./v";\nexport const styles = tx.style({ [dataOpen]: { opacity: "opacity-100" } });\n`
+            )
+            const frontend = createTypeScriptFrontend()
+            const result = await frontend.analyzeGraph(
+                [path.join(root, extension, 'consumer.ts')],
+                { entryId: 'app', txModule: '../tx-facade' }
+            )
+            assert.deepEqual(
+                result.diagnostics.filter((diagnostic) =>
+                    diagnostic.code.startsWith('TX')
+                ),
+                [],
+                `${extension} extensionless import must resolve`
+            )
+            assert.ok(
+                result.modules.some((module) =>
+                    module.fileName.endsWith(`v.${extension}`)
+                ),
+                `${extension} source must be part of the static graph`
+            )
+        }
+    } finally {
+        await rm(root, { recursive: true, force: true })
+    }
+})
+
+test('index directories resolve every supported source extension', async (t) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'tx-frontend-index-'))
+    try {
+        for (const extension of [
+            'ts',
+            'tsx',
+            'js',
+            'jsx',
+            'mjs',
+            'cjs',
+            'mts',
+            'cts',
+        ]) {
+            await mkdir(path.join(root, extension, 'pkg'), { recursive: true })
+            await writeFile(
+                path.join(root, extension, 'pkg', `index.${extension}`),
+                `import { tx } from "@tailwind-x/core";\nexport const dataOpen = tx.condition("data-[state=open]");\n`
+            )
+            await writeFile(
+                path.join(root, extension, 'consumer.ts'),
+                `import { tx } from "@tailwind-x/core";\nimport { dataOpen } from "./pkg";\nexport const styles = tx.style({ [dataOpen]: { opacity: "opacity-100" } });\n`
+            )
+            const frontend = createTypeScriptFrontend()
+            const result = await frontend.analyzeGraph(
+                [path.join(root, extension, 'consumer.ts')],
+                { entryId: 'app', txModule: '../tx-facade' }
+            )
+            assert.deepEqual(
+                result.diagnostics.filter((diagnostic) =>
+                    diagnostic.code.startsWith('TX')
+                ),
+                [],
+                `${extension} index import must resolve`
+            )
+            assert.ok(
+                result.modules.some((module) =>
+                    module.fileName.endsWith(`index.${extension}`)
+                ),
+                `${extension} index source must be part of the static graph`
+            )
+        }
+    } finally {
+        await rm(root, { recursive: true, force: true })
+    }
+})

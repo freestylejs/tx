@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import ts from '@tailwind-x/frontend-js/typescript'
+import { test } from 'vitest'
+import { moduleInterfaceSyntax } from '../src/module_interface.js'
+
+// docs/architecture/STYLEX_CORE.md, C: the import-form table.
+
+function syntax(source: string, fileName = '/virtual/module.tsx') {
+    return moduleInterfaceSyntax(
+        ts.createSourceFile(
+            fileName,
+            source,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TSX
+        )
+    )
+}
+
+test('named, aliased and default imports name what they take', () => {
+    assert.deepStrictEqual(
+        syntax(
+            [
+                'import Badge, { Button, Card as Panel } from "@acme/ui"',
+                'import { field } from "@acme/ui/field"',
+                'import { local } from "./local"',
+            ].join('\n')
+        ).imports,
+        [
+            { specifier: '@acme/ui', names: ['default', 'Button', 'Card'] },
+            { specifier: '@acme/ui/field', names: ['field'] },
+            { specifier: './local', names: ['local'] },
+        ]
+    )
+})
+
+test('type-only imports and exports name nothing', () => {
+    const result = syntax(
+        [
+            'import type { Props } from "@acme/ui"',
+            'import { type Size, Badge } from "@acme/ui"',
+            'import { type Only } from "@acme/other"',
+            'export type { Theme } from "@acme/theme"',
+            'export { type Mode } from "@acme/mode"',
+            'export interface Local {}',
+            'export type Alias = string',
+        ].join('\n')
+    )
+    assert.deepStrictEqual(result.imports, [
+        { specifier: '@acme/ui', names: ['Badge'] },
+    ])
+    assert.deepStrictEqual(result.exports, [])
+})
+
+test('whole-package forms select everything', () => {
+    assert.deepStrictEqual(
+        syntax(
+            [
+                'import * as ui from "@acme/ui"',
+                'import "@acme/polyfill"',
+                'import x = require("@acme/cjs")',
+                'export * from "@acme/re"',
+                'export * as ns from "@acme/ns"',
+                'const lazy = () => import("@acme/lazy")',
+                'const legacy = require("@acme/legacy")',
+                'const template = import(`@acme/template`)',
+            ].join('\n')
+        ).imports,
+        [
+            { specifier: '@acme/ui', names: '*' },
+            { specifier: '@acme/polyfill', names: '*' },
+            { specifier: '@acme/cjs', names: '*' },
+            { specifier: '@acme/re', names: '*' },
+            { specifier: '@acme/ns', names: '*' },
+            { specifier: '@acme/lazy', names: '*', dynamic: true },
+            { specifier: '@acme/legacy', names: '*', dynamic: true },
+            { specifier: '@acme/template', names: '*', dynamic: true },
+        ]
+    )
+})
+
+test('side-effect imports of stylesheets select nothing', () => {
+    assert.deepStrictEqual(
+        syntax(
+            [
+                'import "@acme/ui/dist/foundation.css"',
+                'import "@acme/ui/theme.scss"',
+                'import "./app.css?inline"',
+                'import("@acme/ui/late.less")',
+            ].join('\n')
+        ).imports,
+        []
+    )
+})
+
+test('a dynamic import without a literal specifier is opaque, not an import of a known module', () => {
+    const result = syntax('const name = "x"; import(name); require(name)')
+    assert.deepStrictEqual(result.imports, [])
+    assert.equal(result.opaqueDynamicImport, true)
+    const literal = syntax('const lazy = () => import("./heavy")')
+    assert.deepStrictEqual(literal.imports, [
+        { specifier: './heavy', names: '*', dynamic: true },
+    ])
+    assert.equal(literal.opaqueDynamicImport, false)
+})
+
+test('exports: declarations, local aliases, re-exports and stars', () => {
+    const result = syntax(
+        [
+            'import { Button as Base } from "./button"',
+            'import Card from "./card"',
+            'import * as icons from "./icons"',
+            'export const a = 1, { b, c: [d] } = obj',
+            'export function f() {}',
+            'export class K {}',
+            'export enum E { A }',
+            'export const enum Erased { A }',
+            'export declare const ambient: number',
+            'const hidden = 1',
+            'export { hidden as visible, Base as Button, icons }',
+            'export { Badge, default as Field } from "./badge"',
+            'export * from "./all"',
+            'export * as tokens from "./tokens"',
+            'export default Card',
+        ].join('\n')
+    )
+    assert.deepStrictEqual(result.exports, [
+        { kind: 'local', name: 'a' },
+        { kind: 'local', name: 'b' },
+        { kind: 'local', name: 'd' },
+        { kind: 'local', name: 'f' },
+        { kind: 'local', name: 'K' },
+        { kind: 'local', name: 'E' },
+        { kind: 'local', name: 'visible' },
+        {
+            kind: 'reexport',
+            name: 'Button',
+            specifier: './button',
+            imported: 'Button',
+        },
+        {
+            kind: 'reexport',
+            name: 'icons',
+            specifier: './icons',
+            imported: '*',
+        },
+        {
+            kind: 'reexport',
+            name: 'Badge',
+            specifier: './badge',
+            imported: 'Badge',
+        },
+        {
+            kind: 'reexport',
+            name: 'Field',
+            specifier: './badge',
+            imported: 'default',
+        },
+        { kind: 'star', specifier: './all' },
+        {
+            kind: 'reexport',
+            name: 'tokens',
+            specifier: './tokens',
+            imported: '*',
+        },
+        {
+            kind: 'reexport',
+            name: 'default',
+            specifier: './card',
+            imported: 'default',
+        },
+    ])
+})
+
+test('default declarations export the name default', () => {
+    assert.deepStrictEqual(syntax('export default function () {}').exports, [
+        { kind: 'local', name: 'default' },
+    ])
+    assert.deepStrictEqual(syntax('export default class Named {}').exports, [
+        { kind: 'local', name: 'default' },
+    ])
+    assert.deepStrictEqual(syntax('export default { a: 1 }').exports, [
+        { kind: 'local', name: 'default' },
+    ])
+})

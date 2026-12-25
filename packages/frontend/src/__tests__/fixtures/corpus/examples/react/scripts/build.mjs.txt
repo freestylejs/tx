@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import {
+    assertCanonicalPublicLayout,
+    resetBuildOutputs,
+    runTx,
+} from './test-support.mjs'
+
+resetBuildOutputs()
+runTx(['build'])
+assertCanonicalPublicLayout({ expectedEntries: ['admin', 'app'] })

@@ -1,0 +1,26 @@
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      open-pull-requests-limit: 10
+      groups:
+          minor-and-patch:
+              patterns: ['*']
+              update-types: [minor, patch]
+      ignore:
+          # The test edges pin these releases on purpose; the class universe workflow checks new ones.
+          - dependency-name: tailwindcss
+          - dependency-name: '@tailwindcss/*'
+    - package-ecosystem: github-actions
+      directories: [/, /.github/actions/setup]
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      groups:
+          actions:
+              patterns: ['*']

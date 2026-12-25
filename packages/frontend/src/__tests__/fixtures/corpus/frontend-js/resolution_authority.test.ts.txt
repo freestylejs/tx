@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import { temporaryWorkspace } from '@tailwind-x/test-utils'
+import { REPO_ROOT } from '@tailwind-x/test-utils/workspace'
+import { test } from 'vitest'
+
+function tsconfig(paths: Record<string, readonly string[]>): string {
+    return JSON.stringify({
+        compilerOptions: { baseUrl: '.', paths },
+    })
+}
+
+test('T9 a probe authority sees tsconfig and facade retargets after analysis', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.json': tsconfig({ '@app/*': ['./src/*'] }),
+        'src/dep.ts': 'export const dep = 1\n',
+        'other/dep.ts': 'export const dep = 2\n',
+        'src/App.ts': 'import "@app/dep"\nexport const app = 1\n',
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+    })
+    const app = graph.modules[0]!
+    assert.equal(
+        await frontend.resolutionCurrent(
+            app,
+            { entryId: 'app' },
+            frontend.resolutionAuthority()
+        ),
+        true
+    )
+    await writeFile(
+        path.join(root, 'tsconfig.json'),
+        tsconfig({ '@app/*': ['./other/*'] })
+    )
+    const authority = frontend.resolutionAuthority()
+    assert.equal(
+        await frontend.resolutionCurrent(app, { entryId: 'app' }, authority),
+        false
+    )
+    const dependencies = await frontend.staticDependencies(
+        path.join(root, 'src/App.ts'),
+        { entryId: 'app' },
+        authority
+    )
+    assert.deepEqual(dependencies, [path.join(root, 'other/dep.ts')])
+})
+
+test('T10 one authority resolves the facade specifier too', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.json': tsconfig({ '@facade/tx': ['./src/tx.ts'] }),
+        'src/tx.ts': 'export const tx = 1\n',
+        'src/dep.ts': 'export const dep = 1\n',
+        'src/App.ts':
+            'import { tx } from "@facade/tx"\nimport "./dep"\nexport const app = tx\n',
+    })
+    const frontend = createTypeScriptFrontend()
+    const graph = await frontend.analyzeGraph([path.join(root, 'src/App.ts')], {
+        entryId: 'app',
+        txModule: '@facade/tx',
+    })
+    const base = frontend.resolutionAuthority()
+    const resolved: string[] = []
+    const authority = {
+        ...base,
+        resolve: (specifier: string, containingFile: string) => {
+            resolved.push(specifier)
+            return base.resolve(specifier, containingFile)
+        },
+    }
+    assert.equal(
+        await frontend.resolutionCurrent(
+            graph.modules[0]!,
+            { entryId: 'app', txModule: '@facade/tx' },
+            authority
+        ),
+        true
+    )
+    assert.ok(resolved.includes('@facade/tx'))
+    assert.ok(resolved.includes('./dep'))
+    const source = await readFile(
+        path.join(REPO_ROOT, 'packages/frontend-js/src/index.ts'),
+        'utf8'
+    )
+    // `#moduleResolver` is written once in the constructor and read once when
+    // the analysis authority is built; no probe path can reach it.
+    assert.equal(
+        source.match(/this\.#moduleResolver/g)?.length,
+        2,
+        'the lifetime resolver must be written once and read once'
+    )
+    assert.ok(!source.includes('#resolveDependency'))
+    assert.ok(!source.includes('resolutionProbe'))
+    assert.ok(!source.includes('resolveDependency('))
+})

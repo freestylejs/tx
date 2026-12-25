@@ -1,0 +1,124 @@
+import { type ComponentType, Fragment, useEffect } from 'react'
+import { createRoot, hydrateRoot } from 'react-dom/client'
+import type { ParityThemeMode } from './scenarios.js'
+
+declare global {
+    interface Window {
+        __PARITY_READY__?: boolean
+        __PARITY_ERRORS__?: string[]
+        __PARITY_RAW_BEFORE_HTML__?: string
+        __PARITY_CANONICAL_BEFORE_HTML__?: string
+        __PARITY_RAW_AFTER_HTML__?: string
+        __PARITY_CANONICAL_AFTER_HTML__?: string
+        __PARITY_SSR_READY__?: boolean
+        __START_HYDRATION__?: () => void
+    }
+}
+
+export interface ParityBrowserComponentProps {
+    readonly id: string
+    readonly mode: ParityThemeMode
+}
+
+function canonicalHtml(value: string): string {
+    const template = document.createElement('template')
+    template.innerHTML = value
+    for (const element of Array.from(
+        template.content.querySelectorAll('[style]')
+    )) {
+        if (element.getAttribute('style')?.trim() === '') {
+            element.removeAttribute('style')
+        }
+    }
+    return template.innerHTML
+}
+
+function readConfig(): {
+    readonly id: string
+    readonly mode: ParityThemeMode
+    readonly hydrate: boolean
+    readonly manualHydration: boolean
+} {
+    const search = new URLSearchParams(window.location.search)
+    const id = search.get('scenario')
+    if (!id) throw new Error('Parity browser requires ?scenario=<id>')
+    const mode = (search.get('mode') ?? 'light') as ParityThemeMode
+    if (mode !== 'light' && mode !== 'dark' && mode !== 'system') {
+        throw new Error(`Invalid parity mode ${mode}`)
+    }
+    return {
+        id,
+        mode,
+        hydrate: search.get('hydrate') === '1',
+        manualHydration: search.get('manual-hydration') === '1',
+    }
+}
+
+function ReadyBoundary({ children }: { readonly children: React.ReactNode }) {
+    useEffect(() => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                const root = document.querySelector('#root')
+                const raw = root?.innerHTML ?? ''
+                window.__PARITY_RAW_AFTER_HTML__ = raw
+                window.__PARITY_CANONICAL_AFTER_HTML__ = canonicalHtml(raw)
+                window.__PARITY_READY__ = true
+            })
+        })
+    }, [])
+    return <Fragment>{children}</Fragment>
+}
+
+export function mountParityBrowser(
+    Component: ComponentType<ParityBrowserComponentProps>
+): void {
+    window.__PARITY_READY__ = false
+    window.__PARITY_ERRORS__ = []
+    const record = (value: unknown) => {
+        const message =
+            value instanceof Error
+                ? (value.stack ?? value.message)
+                : String(value)
+        window.__PARITY_ERRORS__!.push(message)
+    }
+    window.addEventListener('error', (event) =>
+        record(event.error ?? event.message)
+    )
+    window.addEventListener('unhandledrejection', (event) =>
+        record(event.reason)
+    )
+
+    const config = readConfig()
+    const container = document.querySelector('#root')
+    if (!(container instanceof HTMLElement)) {
+        throw new Error('Parity browser root is missing')
+    }
+    const element = (
+        <ReadyBoundary>
+            <Component id={config.id} mode={config.mode} />
+        </ReadyBoundary>
+    )
+    if (config.hydrate) {
+        window.__PARITY_RAW_BEFORE_HTML__ = container.innerHTML
+        window.__PARITY_CANONICAL_BEFORE_HTML__ = canonicalHtml(
+            container.innerHTML
+        )
+        const hydrate = () => {
+            window.__PARITY_SSR_READY__ = false
+            delete window.__START_HYDRATION__
+            hydrateRoot(container, element, {
+                onRecoverableError(error) {
+                    record(error)
+                },
+            })
+        }
+        if (config.manualHydration) {
+            window.__START_HYDRATION__ = hydrate
+            window.__PARITY_SSR_READY__ = true
+        } else {
+            hydrate()
+        }
+    } else {
+        createRoot(container).render(element)
+    }
+}

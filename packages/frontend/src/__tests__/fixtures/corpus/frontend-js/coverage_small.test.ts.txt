@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { test } from 'vitest'
+import { moduleCandidates } from '../src/module_candidates.js'
+
+test('module candidates cover every ESM substitution and extensionless/index path authority', () => {
+    const containing = path.resolve('/project/src/entry.ts')
+    const js = moduleCandidates('./module.js', containing)
+    assert.deepEqual(js.slice(1), [
+        path.resolve('/project/src/module.ts'),
+        path.resolve('/project/src/module.tsx'),
+        path.resolve('/project/src/module.mts'),
+        path.resolve('/project/src/module.cts'),
+    ])
+    assert.deepEqual(
+        moduleCandidates('./module.jsx', containing).slice(1),
+        js.slice(1)
+    )
+    assert.deepEqual(moduleCandidates('./module.mjs', containing).slice(1), [
+        path.resolve('/project/src/module.mts'),
+        path.resolve('/project/src/module.ts'),
+    ])
+    assert.deepEqual(moduleCandidates('./module.cjs', containing).slice(1), [
+        path.resolve('/project/src/module.cts'),
+        path.resolve('/project/src/module.ts'),
+    ])
+
+    const dotted = moduleCandidates('./design.tokens', containing)
+    assert.equal(dotted.length, 17)
+    assert.ok(dotted.includes(path.resolve('/project/src/design.tokens.ts')))
+    assert.ok(
+        dotted.includes(path.resolve('/project/src/design.tokens/index.ts'))
+    )
+
+    const exactTs = moduleCandidates('./module.ts', containing)
+    assert.deepEqual(exactTs, [path.resolve('/project/src/module.ts')])
+})

@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import { test } from 'vitest'
+
+// A static-language diagnostic says what to write instead, not only the rule,
+// and a mistake is reported once.
+
+const FACADE = '../tx-facade'
+
+async function diagnosticsOf(body: string) {
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: '/virtual/src/s.ts',
+        source: `import { tx } from "${FACADE}";\n${body}`,
+        entryId: 'app',
+        txModule: FACADE,
+        resolveModule: async (specifier: string, containingFile: string) =>
+            specifier === FACADE
+                ? path.resolve(path.dirname(containingFile), `${specifier}.ts`)
+                : null,
+    })
+    return result.diagnostics.map((diagnostic) => ({
+        code: diagnostic.code,
+        line: diagnostic.location?.line,
+        column: diagnostic.location?.column,
+        fix: diagnostic.suggestedResolution ?? '',
+    }))
+}
+
+test('an unknown tx member names the nearest one, reported once', async () => {
+    const diagnostics = await diagnosticsOf(
+        'export const b = tx.crate({ root: { color: "text-red-500" } });\n'
+    )
+    assert.deepEqual(
+        diagnostics.map(({ code, line }) => [code, line]),
+        [['TX1006', 2]]
+    )
+    assert.match(diagnostics[0]!.fix, /Did you mean tx\.create\?/u)
+})
+
+test('an unknown identifier in a style says how to pass a runtime value', async () => {
+    const [diagnostic] = await diagnosticsOf(
+        'const size = window.innerWidth;\nexport const s = tx.create({ root: { padding: size } });\n'
+    )
+    assert.equal(diagnostic?.code, 'TX1001')
+    assert.match(diagnostic!.fix, /tx\.css\.variable/u)
+    assert.match(diagnostic!.fix, /top-level const/u)
+})
+
+test('a marker inside a function says where to declare it', async () => {
+    const [diagnostic] = await diagnosticsOf(
+        'export function f() {\n    return tx.create({ root: { color: "text-red-500" } });\n}\n'
+    )
+    assert.equal(diagnostic?.code, 'TX1003')
+    assert.match(
+        diagnostic!.fix,
+        /Move it to a top-level const: `export const styles = tx\.create\(\.\.\.\)`/u
+    )
+})
+
+test('a function call in a style says what to write instead', async () => {
+    const [diagnostic] = await diagnosticsOf(
+        'const pick = (n: number) => `p-${n}`;\nexport const s = tx.create({ root: { padding: pick(2) } });\n'
+    )
+    assert.equal(diagnostic?.code, 'TX1007')
+    assert.match(diagnostic!.fix, /literal/u)
+    assert.match(diagnostic!.fix, /tx\.props\(/u)
+})

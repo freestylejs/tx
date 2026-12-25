@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+    hydratePackageModules,
+    loadPackageManifest,
+} from '../../../packages/compiler/dist/index.js'
+
+export const root = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..'
+)
+export const txDirectory = path.join(root, '.tx')
+export const distDirectory = path.join(root, 'dist')
+
+const txPackage = JSON.parse(
+    readFileSync(
+        path.join(root, 'node_modules', 'tailwind-x', 'package.json'),
+        'utf8'
+    )
+)
+export const txBin = path.resolve(
+    root,
+    'node_modules',
+    'tailwind-x',
+    txPackage.bin.tx
+)
+
+export function runTx(args, options = {}) {
+    const result = spawnSync(process.execPath, [txBin, ...args], {
+        cwd: root,
+        encoding: 'utf8',
+        ...options,
+    })
+    if (result.error) throw result.error
+    if (result.status !== 0) {
+        throw new Error(
+            `tx ${args.join(' ')} failed with exit ${result.status}: ${result.stderr || result.stdout}`
+        )
+    }
+    return result
+}
+
+export function resetGeneratedWorkspace() {
+    rmSync(txDirectory, { recursive: true, force: true })
+}
+
+export function resetBuildOutputs() {
+    resetGeneratedWorkspace()
+    rmSync(distDirectory, { recursive: true, force: true })
+}
+
+export function readText(relative) {
+    return readFileSync(path.join(root, relative), 'utf8')
+}
+
+export function readJson(relative) {
+    return JSON.parse(readText(relative))
+}
+
+export function exists(relative) {
+    return existsSync(path.join(root, relative))
+}
+
+export function listRelativeFiles(directory) {
+    if (!existsSync(directory)) return []
+    const files = []
+    const visit = (current, prefix) => {
+        for (const entry of readdirSync(current, { withFileTypes: true })) {
+            const relative = prefix
+                ? path.posix.join(prefix, entry.name)
+                : entry.name
+            const absolute = path.join(current, entry.name)
+            if (entry.isDirectory()) visit(absolute, relative)
+            else files.push(relative)
+        }
+    }
+    visit(directory, '')
+    return files.sort()
+}
+
+export function discoverEntryIds() {
+    const directory = path.join(txDirectory, 'types')
+    if (!existsSync(directory)) return []
+    return readdirSync(directory, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort()
+}
+
+export function canonicalPublicFiles(entryIds = discoverEntryIds()) {
+    return [
+        'env.d.ts',
+        'types/entries.d.ts',
+        ...entryIds.flatMap((entryId) => [
+            `types/${entryId}/channels.d.ts`,
+            `types/${entryId}/forms.d.ts`,
+            `types/${entryId}/native.d.ts`,
+            `types/${entryId}/variants.d.ts`,
+        ]),
+    ].sort()
+}
+
+export function assertCanonicalPublicLayout(options = {}) {
+    const entryIds = discoverEntryIds()
+    if (options.expectedEntries) {
+        assert.deepEqual(entryIds, [...options.expectedEntries].sort())
+    }
+    assert.ok(entryIds.length > 0, 'generated entry type set is empty')
+    assert.ok(!exists('tx-env.d.ts'), 'a generated file is outside .tx')
+
+    const actual = listRelativeFiles(txDirectory).filter(
+        (file) => file !== '.internal' && !file.startsWith('.internal/')
+    )
+    const expected = canonicalPublicFiles(entryIds)
+    assert.deepEqual(
+        actual,
+        expected,
+        `noncanonical public .tx surface:\n${actual.join('\n')}`
+    )
+
+    for (const forbidden of [
+        'cache',
+        'e2e',
+        'generated',
+        'manifests',
+        'packages',
+        'parity',
+        'state',
+        'transformed',
+        'registry.txr',
+        'schema.hash',
+        'schema.json',
+        'theme-families.json',
+        'theme-manifest.json',
+        'token-contracts.json',
+    ]) {
+        assert.equal(
+            existsSync(path.join(txDirectory, forbidden)),
+            false,
+            `forbidden public generated path exists: .tx/${forbidden}`
+        )
+    }
+
+    return { entryIds, files: expected }
+}
+
+export async function loadLinkedPackage(relative) {
+    const fileName = path.isAbsolute(relative)
+        ? relative
+        : path.join(root, relative)
+    // Every shard: these checks inspect the whole linked output, not one
+    // consumer's import selection (STYLEX_CORE.md, C).
+    const loaded = await loadPackageManifest(fileName, root)
+    return hydratePackageModules(loaded, Object.keys(loaded.manifest.modules))
+}
+
+export function linkedHandles(loadedPackage) {
+    return Object.values(loadedPackage.loadedModules).flatMap(
+        (module) => module.handles ?? []
+    )
+}
+
+export function linkedCandidates(loadedPackage) {
+    const candidates = new Set()
+    for (const handle of linkedHandles(loadedPackage)) {
+        for (const entry of handle.entries ?? []) {
+            candidates.add([...(entry.path ?? []), entry.utility].join(':'))
+        }
+    }
+    return [...candidates].sort()
+}
+
+export function firstLinkedHandleId(loadedPackage) {
+    for (const [moduleId, module] of Object.entries(
+        loadedPackage.loadedModules
+    ).sort(([left], [right]) => left.localeCompare(right))) {
+        const handle = module.handles?.[0]
+        if (handle) return `project:${moduleId}#${handle.id}`
+    }
+    return null
+}
+
+export function sha256(value) {
+    return `sha256:${createHash('sha256').update(value).digest('hex')}`
+}
+
+export function hashFiles(directory, options = {}) {
+    const files = listRelativeFiles(directory).filter(
+        (file) => !options.exclude?.(file)
+    )
+    return Object.fromEntries(
+        files.map((file) => [
+            file,
+            sha256(readFileSync(path.join(directory, file))),
+        ])
+    )
+}

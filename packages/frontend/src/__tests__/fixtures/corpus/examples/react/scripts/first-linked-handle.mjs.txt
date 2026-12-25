@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+import { firstLinkedHandleId, loadLinkedPackage } from './test-support.mjs'
+
+const relative = process.argv[2] ?? 'dist/tx/app.txm'
+const loaded = await loadLinkedPackage(relative)
+const handleId = firstLinkedHandleId(loaded)
+if (!handleId) {
+    console.error(`no linked handle in ${relative}`)
+    process.exit(1)
+}
+process.stdout.write(handleId)

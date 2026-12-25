@@ -1,0 +1,40 @@
+{
+    "name": "@tailwind-x/frontend",
+    "version": "0.0.0",
+    "description": "Closed static evaluation of one source file",
+    "license": "MIT",
+    "author": "freestyle",
+    "type": "module",
+    "sideEffects": false,
+    "private": true,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/freestylejs/tx.git",
+        "directory": "packages/frontend"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@tailwind-x/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "ts:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "oxc-parser": "0.158.0",
+        "@tailwind-x/model": "workspace:*"
+    },
+    "devDependencies": {
+        "@typescript/typescript6": "6.0.2"
+    }
+}

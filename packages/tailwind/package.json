@@ -1,0 +1,49 @@
+{
+    "name": "@tailwind-x/tailwind",
+    "version": "0.0.0",
+    "description": "The only code that runs Tailwind, Oxide, plugins and tx.config: the user-code host",
+    "license": "MIT",
+    "author": "freestyle",
+    "type": "module",
+    "sideEffects": [
+        "./src/child/main.ts",
+        "./dist/child/main.js"
+    ],
+    "private": true,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/freestylejs/tx.git",
+        "directory": "packages/tailwind"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@tailwind-x/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./child": {
+            "@tailwind-x/source": "./src/child/main.ts",
+            "types": "./dist/child/main.d.ts",
+            "default": "./dist/child/main.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "ts:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@tailwind-x/model": "workspace:*",
+        "postcss": "8.5.32",
+        "postcss-value-parser": "4.2.0"
+    },
+    "devDependencies": {
+        "oxc-parser": "0.158.0"
+    }
+}

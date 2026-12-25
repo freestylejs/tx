@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict'
+import {
+    createTypeScriptFrontend,
+    type StaticArrayValue,
+    type StaticNativeRefValue,
+    type StaticObjectValue,
+    type StaticThemeFamilyValue,
+    type StaticValue,
+    type TxStaticCall,
+} from '@tailwind-x/frontend-js'
+import { test } from 'vitest'
+
+function nativeRef(value: StaticValue): StaticNativeRefValue {
+    assert.ok(
+        typeof value === 'object' &&
+            value !== null &&
+            'kind' in value &&
+            value.kind === 'native-ref',
+        'expected a static native-ref value'
+    )
+    return value
+}
+
+function arrayValue(value: StaticValue): readonly StaticValue[] {
+    assert.ok(
+        typeof value === 'object' &&
+            value !== null &&
+            'kind' in value &&
+            value.kind === 'array',
+        'expected a static array'
+    )
+    return (value as StaticArrayValue).items
+}
+
+function themeFamily(call: TxStaticCall): StaticThemeFamilyValue {
+    assert.equal(call.method, 'createTheme')
+    assert.equal(call.value.kind, 'theme-family')
+    return call.value
+}
+
+function objectValue(value: StaticValue): StaticObjectValue {
+    assert.ok(
+        typeof value === 'object' &&
+            value !== null &&
+            'kind' in value &&
+            value.kind === 'object',
+        'expected a static object'
+    )
+    return value
+}
+
+function field(object: StaticObjectValue, key: string): StaticValue {
+    const entry = object.fields.find((item) => item.key === key)
+    assert.ok(entry, `missing theme field ${key}`)
+    return entry.value
+}
+
+function slotItems(
+    family: StaticThemeFamilyValue,
+    channel: string,
+    name: string
+): readonly StaticValue[] {
+    return arrayValue(field(objectValue(field(family.values, channel)), name))
+}
+
+async function analyze(source: string) {
+    return createTypeScriptFrontend().analyzeModule({
+        fileName: '/virtual/native-evaluation.ts',
+        source,
+        entryId: 'app',
+        txModule: '@tailwind-x/core/entries/app',
+    })
+}
+
+const CONTRACT = [
+    'import { tx } from "@tailwind-x/core/entries/app";',
+    'export const tokens = tx.defineTokens({ color: { surface: tx.token() } });',
+].join('\n')
+
+test('F1 keyed native lookup is rejected by the V1 static language', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: { accent: [t.native.color["red-500"]] },',
+            '}));',
+        ].join('\n')
+    )
+    assert.equal(
+        result.calls.some((item) => item.method === 'createTheme'),
+        false
+    )
+    const diagnostic = result.diagnostics.find((item) => item.code === 'TX1004')
+    assert.ok(diagnostic)
+    assert.match(diagnostic.message, /read by a call/u)
+    assert.match(diagnostic.message, /t\.native\.color\("red-500"\)/u)
+})
+
+test('F1b callable native lookup lowers to the canonical static native-ref identity', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: { accent: [t.native.color("red-500")] },',
+            '}));',
+        ].join('\n')
+    )
+    assert.deepEqual(result.diagnostics, [])
+    const call = result.calls.find((item) => item.method === 'createTheme')
+    assert.ok(call)
+    const ref = nativeRef(slotItems(themeFamily(call), 'color', 'accent')[0]!)
+    assert.equal(ref.namespace, 'color')
+    assert.equal(ref.name, 'red-500')
+})
+
+test('F1c callable native lookup rejects dynamic runtime arguments fail-closed', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'declare function getName(): string;',
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: { accent: [t.native.color(getName())] },',
+            '}));',
+        ].join('\n')
+    )
+    assert.equal(
+        result.calls.some((item) => item.method === 'createTheme'),
+        false
+    )
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1007'),
+        true
+    )
+})
+
+test('F2 both sides of a native pair evaluate into static native-ref values', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: { muted: [t.native.color("a"), t.native.color("b")] },',
+            '}));',
+        ].join('\n')
+    )
+    assert.deepEqual(result.diagnostics, [])
+    const call = result.calls.find((item) => item.method === 'createTheme')
+    assert.ok(call)
+    const items = slotItems(themeFamily(call), 'color', 'muted')
+    assert.equal(items.length, 2)
+    for (const [index, name] of ['a', 'b'].entries()) {
+        const ref = nativeRef(items[index]!)
+        assert.equal(ref.namespace, 'color')
+        assert.equal(ref.name, name)
+    }
+})
+
+test('F3 block-bodied theme builders stay rejected by the existing expression-only rule', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) => {',
+            '  return { color: { surface: ["#fff", "#111"] } };',
+            '});',
+        ].join('\n')
+    )
+    assert.equal(
+        result.calls.some((item) => item.method === 'createTheme'),
+        false
+    )
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1007'),
+        true
+    )
+})
+
+test('F4 IIFE aliasing of t.native is rejected by the static evaluation boundary', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) =>',
+            '  (() => {',
+            '    const n = t.native;',
+            '    return { color: { accent: [n.color("red-500")] } };',
+            '  })(),',
+            ');',
+        ].join('\n')
+    )
+    assert.equal(
+        result.calls.some((item) => item.method === 'createTheme'),
+        false
+    )
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1007'),
+        true
+    )
+})
+
+test('F5 dynamic computed names on native namespaces keep the existing non-static diagnostic', async () => {
+    const result = await analyze(
+        [
+            CONTRACT,
+            'const dynamicKey = true;',
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: { accent: [t.native.color[dynamicKey]] },',
+            '}));',
+        ].join('\n')
+    )
+    assert.equal(
+        result.calls.some((item) => item.method === 'createTheme'),
+        false
+    )
+    const diagnostic = result.diagnostics.find((item) => item.code === 'TX1004')
+    assert.ok(diagnostic)
+    assert.match(diagnostic.message, /Dynamic property access/)
+})
+
+test('F6 incomplete native chains reaching value positions fail with the existing language error', async () => {
+    const cases = [
+        { name: 'native-root', chain: '[t.native]' },
+        { name: 'native-ns', chain: '[t.native.color]' },
+    ]
+    for (const item of cases) {
+        const result = await analyze(
+            [
+                CONTRACT,
+                'export const theme = tx.createTheme(tokens, (t) => ({',
+                `  color: { accent: ${item.chain} },`,
+                '}));',
+            ].join('\n')
+        )
+        assert.equal(
+            result.calls.some((call) => call.method === 'createTheme'),
+            false,
+            item.name
+        )
+        assert.equal(
+            result.diagnostics.some(
+                (diagnostic) =>
+                    diagnostic.code === 'TX1004' &&
+                    diagnostic.message.includes(
+                        'Incomplete native reference chain'
+                    )
+            ),
+            true,
+            item.name
+        )
+    }
+})
+
+test('native authoring edges: mixed project-token usage is kept and t.natives typos still fall through', async () => {
+    const mixed = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: {',
+            '    surface: [t.color.surface],',
+            '    muted: [t.native.color("zinc-800")],',
+            '  },',
+            '}));',
+        ].join('\n')
+    )
+    assert.deepEqual(mixed.diagnostics, [])
+    const mixedCall = mixed.calls.find((item) => item.method === 'createTheme')
+    assert.ok(mixedCall)
+    const mixedItems = slotItems(themeFamily(mixedCall), 'color', 'surface')
+    assert.equal(mixedItems.length, 1)
+    assert.ok(
+        typeof mixedItems[0] === 'object' &&
+            mixedItems[0] !== null &&
+            'kind' in mixedItems[0] &&
+            mixedItems[0].kind === 'token-ref'
+    )
+    const nativeItems = slotItems(themeFamily(mixedCall), 'color', 'muted')
+    assert.equal(nativeRef(nativeItems[0]!).name, 'zinc-800')
+
+    const typo = await analyze(
+        [
+            CONTRACT,
+            'export const theme = tx.createTheme(tokens, (t) => ({',
+            '  color: { accent: [t.natives.color("red-500")] },',
+            '}));',
+        ].join('\n')
+    )
+    assert.equal(
+        typo.calls.some((item) => item.method === 'createTheme'),
+        false
+    )
+    assert.equal(
+        typo.diagnostics.some(
+            (diagnostic) =>
+                diagnostic.code === 'TX1007' &&
+                diagnostic.message.includes('Arbitrary function calls')
+        ),
+        true
+    )
+})

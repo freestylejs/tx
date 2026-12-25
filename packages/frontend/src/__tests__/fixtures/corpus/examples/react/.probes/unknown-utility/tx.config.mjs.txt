@@ -1,0 +1,20 @@
+import { tx } from "@tailwind-x/core";
+
+// TX1201 is the authoring-API fail-closed code for an unknown utility atom.
+// The static compiler reports parse failures as TX1403 and non-emitting
+// candidates as TX1202, so this fixture exercises the public tx.css.raw()
+// boundary where TX1201 is defined. src/bad.styles.ts keeps the documented
+// authoring representation of the same scenario.
+export default (() => {
+  tx.css.raw("");
+  return {
+    defaultEntry: "app",
+    entries: {
+      app: {
+        css: "./src/styles.css",
+        include: ["./src/**/*.{ts,tsx}"],
+        output: "./dist/app.css",
+      },
+    },
+  };
+})();

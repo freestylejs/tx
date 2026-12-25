@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+
+@utility content-auto {
+    content: auto;
+}
+
+@utility scenario-before-content {
+    content: 'before';
+}
+
+@utility scenario-after-content {
+    content: 'after';
+}
+
+@utility app-only-sentinel {
+    --tx-scenario-app-entry: 1;
+}
+
+@theme {
+    --font-display:
+        'Inter Display', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}

@@ -1,0 +1,66 @@
+import { existsSync } from 'node:fs'
+import { chromium } from 'playwright'
+
+const DEFAULT_VIEWPORT = { width: 900, height: 900 }
+// GPU rasterization anti-aliases curved edges nondeterministically between
+// runs; pixel comparisons need one deterministic software rasterizer.
+const DETERMINISTIC_RENDERING_ARGS = [
+    '--disable-gpu',
+    '--disable-partial-raster',
+    '--disable-skia-runtime-opts',
+    '--force-color-profile=srgb',
+]
+
+function chromiumExecutable() {
+    const configured = process.env.CHROMIUM_BIN?.trim()
+    if (configured) return configured
+    for (const candidate of [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    ]) {
+        if (existsSync(candidate)) return candidate
+    }
+    return undefined
+}
+
+export async function launch(options = {}) {
+    let browser
+    try {
+        browser = await chromium.launch({
+            headless: options.headless ?? true,
+            executablePath: chromiumExecutable(),
+            ...options,
+            args: [...DETERMINISTIC_RENDERING_ARGS, ...(options.args ?? [])],
+        })
+    } catch (error) {
+        const wrapped = new Error(`BROWSER_UNAVAILABLE: ${error.message}`, {
+            cause: error,
+        })
+        wrapped.code = 'BROWSER_UNAVAILABLE'
+        throw wrapped
+    }
+
+    const context = await browser.newContext({
+        viewport: options.viewport ?? DEFAULT_VIEWPORT,
+        deviceScaleFactor: 1,
+        reducedMotion: 'reduce',
+    })
+    const page = await context.newPage()
+    await page.setContent(
+        '<!doctype html><html><head></head><body></body></html>'
+    )
+
+    return {
+        context,
+        page,
+        async settle() {
+            await page.evaluate(async () => {
+                await document.fonts.ready
+                await new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve))
+                )
+            })
+        },
+        close: () => browser.close(),
+    }
+}

@@ -1,0 +1,702 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, test } from 'vitest'
+import {
+    analyzeEmbeddedRegions,
+    assertNoTxOutsideRegions,
+} from '../src/embedded.js'
+import { createDefaultModuleResolverRegistry } from '../src/module_resolver_registry.js'
+import { createSelfPathsResolver } from '../src/self_paths_resolver.js'
+import {
+    createClassicTypeScriptModuleResolver,
+    createTypeScriptModuleResolver,
+} from '../src/ts_module_resolver.js'
+import { createV7ModuleResolver } from '../src/v7_module_resolver.js'
+
+const roots: string[] = []
+afterEach(async () => {
+    await Promise.all(
+        roots
+            .splice(0)
+            .map((root) => rm(root, { recursive: true, force: true }))
+    )
+})
+
+async function tempRoot(prefix = 'tx-frontend-resolver-'): Promise<string> {
+    const root = await mkdtemp(path.join(os.tmpdir(), prefix))
+    roots.push(root)
+    return root
+}
+
+async function file(
+    root: string,
+    relative: string,
+    content = ''
+): Promise<string> {
+    const absolute = path.join(root, relative)
+    await mkdir(path.dirname(absolute), { recursive: true })
+    await writeFile(absolute, content)
+    return absolute
+}
+
+test('embedded regions rebase UTF-8 ownership and diagnostics and reject invalid/outside regions', async () => {
+    const source = 'α\n<script>tx.style({})</script>\nend'
+    const body = 'tx.style({})'
+    const start = source.indexOf(body)
+    const end = start + body.length
+    const calls: unknown[] = []
+    const frontend = {
+        async analyzeModule(input: Record<string, unknown>) {
+            calls.push(input)
+            return {
+                fileName: input.fileName,
+                entryId: input.entryId,
+                exports: {},
+                dependencies: [],
+                projected: {
+                    fileName: input.fileName,
+                    extension: 'ts',
+                    content: '',
+                    originalHash: 'a',
+                    projectedHash: 'b',
+                    ownedSpans: [],
+                },
+                ownedSpans: [
+                    {
+                        startByte: 0,
+                        endByte: 2,
+                        ownerId: 'local',
+                        ownerKind: 'style',
+                        entryId: 'app',
+                        sourceRange: {
+                            start: 0,
+                            end: 2,
+                            startByte: 0,
+                            endByte: 2,
+                            line: 1,
+                            column: 1,
+                        },
+                    },
+                ],
+                diagnostics: [
+                    {
+                        code: 'TX1001',
+                        message: 'located',
+                        location: { file: 'virtual', line: 1, column: 3 },
+                    },
+                    { code: 'TX1002', message: 'unlocated' },
+                ],
+            }
+        },
+    }
+    const result = await analyzeEmbeddedRegions(
+        frontend as never,
+        'Panel.svelte',
+        source,
+        'app',
+        [{ start, end, language: 'ts', label: 'script' }],
+        './tx-facade'
+    )
+    assert.equal(calls.length, 1)
+    assert.equal((calls[0] as { txModule?: string }).txModule, './tx-facade')
+    assert.equal(result.modules.length, 1)
+    assert.equal(result.diagnostics[0]!.location?.line, 2)
+    assert.equal(result.diagnostics[1]!.location, undefined)
+    assert.equal(
+        result.projected.ownedSpans[0]!.startByte,
+        Buffer.byteLength(source.slice(0, start))
+    )
+    assert.match(
+        result.projected.ownedSpans[0]!.ownerId,
+        /Panel\.svelte:script:local/u
+    )
+
+    const noModule = await analyzeEmbeddedRegions(
+        frontend as never,
+        'Plain.vue',
+        '<script>x</script>',
+        'app',
+        [{ start: 8, end: 9, language: 'js', label: 'plain' }]
+    )
+    assert.equal(noModule.modules.length, 1)
+    assert.equal('txModule' in (calls.at(-1) as object), false)
+
+    for (const region of [
+        { start: -1, end: 0 },
+        { start: 0, end: source.length + 1 },
+        { start: 3, end: 2 },
+    ]) {
+        await assert.rejects(
+            analyzeEmbeddedRegions(
+                frontend as never,
+                'Bad.svelte',
+                source,
+                'app',
+                [{ ...region, language: 'ts', label: 'bad' }]
+            ),
+            /Invalid embedded script region/u
+        )
+    }
+
+    assert.doesNotThrow(() =>
+        assertNoTxOutsideRegions(
+            source,
+            [{ start, end, language: 'ts', label: 'script' }],
+            'Panel.svelte'
+        )
+    )
+    assert.throws(
+        () =>
+            assertNoTxOutsideRegions(
+                'tx.style({})',
+                [],
+                '/project/Outside.vue'
+            ),
+        /TX syntax appears outside/u
+    )
+})
+
+test('self-paths resolver covers config discovery, invalid JSON, exact/wildcard mapping and candidate exhaustion', async () => {
+    const root = await tempRoot()
+    const consumer = await file(root, 'src/deep/consumer.ts')
+    const target = await file(
+        root,
+        'src/lib/value.ts',
+        'export const value = 1\n'
+    )
+    const configPath = await file(
+        root,
+        'tsconfig.json',
+        JSON.stringify({
+            compilerOptions: {
+                paths: {
+                    '~/*': ['./src/*'],
+                    exact: ['./src/lib/value.ts'],
+                    'skip-exact': ['./src/*'],
+                    'bad/*': ['./src/fixed.ts'],
+                },
+            },
+        })
+    )
+    const resolver = createSelfPathsResolver()
+    assert.deepEqual(await resolver.resolve('~/lib/value.js', consumer), {
+        status: 'resolved',
+        fileName: target,
+    })
+    assert.deepEqual(await resolver.resolve('exact', consumer), {
+        status: 'resolved',
+        fileName: target,
+    })
+    assert.deepEqual(await resolver.resolve('react', consumer), {
+        status: 'unresolved',
+    })
+    assert.deepEqual(await resolver.resolve('skip-exact', consumer), {
+        status: 'unresolved',
+    })
+    assert.deepEqual(await resolver.resolve('bad/value', consumer), {
+        status: 'unresolved',
+    })
+    assert.deepEqual(await resolver.resolve('~/missing', consumer), {
+        status: 'unresolved',
+    })
+
+    const custom = createSelfPathsResolver({
+        readFile: async (name) =>
+            name === configPath
+                ? JSON.stringify({
+                      compilerOptions: {
+                          paths: { alias: ['./src/lib/value.ts'] },
+                      },
+                  })
+                : null,
+    })
+    assert.equal((await custom.resolve('alias', consumer)).status, 'resolved')
+
+    const nullContent = createSelfPathsResolver({ readFile: async () => null })
+    assert.deepEqual(await nullContent.resolve('alias', consumer), {
+        status: 'unresolved',
+    })
+    const invalidJson = createSelfPathsResolver({ readFile: async () => '{' })
+    assert.deepEqual(await invalidJson.resolve('alias', consumer), {
+        status: 'unresolved',
+    })
+
+    const noPaths = createSelfPathsResolver({
+        readFile: async () => JSON.stringify({ compilerOptions: {} }),
+    })
+    assert.deepEqual(await noPaths.resolve('alias', consumer), {
+        status: 'unresolved',
+    })
+
+    await rm(configPath)
+    await mkdir(configPath)
+    assert.deepEqual(
+        await createSelfPathsResolver().resolve('alias', consumer),
+        {
+            status: 'unresolved',
+        }
+    )
+    await rm(configPath, { recursive: true })
+    assert.deepEqual(await resolver.resolve('alias', consumer), {
+        status: 'unresolved',
+    })
+})
+
+function classicTs(options: {
+    readonly version?: unknown
+    readonly configPath?: string
+    readonly paths?: Record<string, string[]>
+    readonly parsedErrors?: readonly unknown[]
+    readonly resolvedFile?: string
+    readonly fileExists?: (file: string) => boolean
+    readonly useParsedApi?: boolean
+    readonly useCaseSensitive?: boolean
+    readonly includeCache?: boolean
+}) {
+    const parseCalls: string[] = []
+    const cacheNames: string[] = []
+    const sys = {
+        fileExists: (name: string) => options.fileExists?.(name) ?? true,
+        readFile: () =>
+            JSON.stringify({ compilerOptions: { paths: options.paths ?? {} } }),
+        directoryExists: () => true,
+        getCurrentDirectory: () => '/',
+        getDirectories: () => [],
+        realpath: (name: string) => name,
+        useCaseSensitiveFileNames: options.useCaseSensitive,
+    }
+    const parse = () => {
+        parseCalls.push('parse')
+        return {
+            options: { paths: options.paths ?? {} },
+            errors: options.parsedErrors ?? [],
+        }
+    }
+    return {
+        module: {
+            version: options.version,
+            findConfigFile: (
+                _search: string,
+                fileExists: (file: string) => boolean
+            ) => {
+                if (options.configPath) fileExists(options.configPath)
+                return options.configPath
+            },
+            ...(options.useParsedApi === false
+                ? { parseJsonConfigFileContent: parse }
+                : { getParsedCommandLineOfConfigFile: parse }),
+            resolveModuleName: () => ({
+                resolvedModule: options.resolvedFile
+                    ? { resolvedFileName: options.resolvedFile }
+                    : undefined,
+            }),
+            ...(options.includeCache
+                ? {
+                      createModuleResolutionCache(
+                          _dir: string,
+                          canonical: (value: string) => string
+                      ) {
+                          cacheNames.push(canonical('MiXeD.TS'))
+                          return { cache: true }
+                      },
+                  }
+                : {}),
+            sys,
+        },
+        parseCalls,
+        cacheNames,
+    }
+}
+
+test('classic TypeScript resolver probes APIs, parses both config surfaces, caches config and gates paths', async () => {
+    const root = await tempRoot()
+    const configPath = await file(root, 'tsconfig.json', '{}')
+    const consumer = await file(root, 'src/consumer.ts')
+    const resolvedFile = await file(root, 'src/value.ts')
+
+    const fixture = classicTs({
+        version: '6.0.3',
+        configPath,
+        paths: { '~/*': ['./src/*'], exact: ['./src/value.ts'] },
+        resolvedFile,
+        fileExists: (name) => name === configPath || name === resolvedFile,
+        includeCache: true,
+        useCaseSensitive: false,
+    })
+    const resolver = createClassicTypeScriptModuleResolver(fixture.module)
+    assert.equal(resolver.capability.supported, true)
+    assert.equal(resolver.capability.strategy, 'classic')
+    assert.equal(
+        (await resolver.resolve('~/value', consumer)).status,
+        'resolved'
+    )
+    assert.equal(
+        (await resolver.resolve('~/value', consumer)).status,
+        'resolved'
+    )
+    assert.equal(fixture.parseCalls.length, 1)
+    assert.deepEqual(fixture.cacheNames, ['mixed.ts'])
+    assert.equal(
+        (await resolver.resolve('react', consumer)).status,
+        'unresolved'
+    )
+
+    const exact = classicTs({
+        configPath,
+        paths: { exact: ['./src/value.ts'] },
+        resolvedFile,
+        useParsedApi: false,
+        useCaseSensitive: true,
+        includeCache: true,
+    })
+    const fallbackParser = createClassicTypeScriptModuleResolver(exact.module)
+    assert.equal(
+        (await fallbackParser.resolve('exact', consumer)).status,
+        'resolved'
+    )
+    assert.deepEqual(exact.cacheNames, ['MiXeD.TS'])
+
+    const errors = classicTs({
+        configPath,
+        paths: { exact: ['x'] },
+        parsedErrors: [{}],
+    })
+    assert.equal(
+        (
+            await createClassicTypeScriptModuleResolver(errors.module).resolve(
+                'exact',
+                consumer
+            )
+        ).status,
+        'unresolved'
+    )
+    const missingConfig = classicTs({ paths: { exact: ['x'] } })
+    assert.equal(
+        (
+            await createClassicTypeScriptModuleResolver(
+                missingConfig.module
+            ).resolve('exact', consumer)
+        ).status,
+        'unresolved'
+    )
+    const noPathsClassicModule = {
+        ...classicTs({ configPath, paths: {} }).module,
+        getParsedCommandLineOfConfigFile() {
+            return { options: {}, errors: [] }
+        },
+    }
+    assert.equal(
+        (
+            await createClassicTypeScriptModuleResolver(
+                noPathsClassicModule
+            ).resolve('exact', consumer)
+        ).status,
+        'unresolved'
+    )
+    const missingResolved = classicTs({ configPath, paths: { exact: ['x'] } })
+    assert.equal(
+        (
+            await createClassicTypeScriptModuleResolver(
+                missingResolved.module
+            ).resolve('exact', consumer)
+        ).status,
+        'unresolved'
+    )
+    const absentFile = classicTs({
+        configPath,
+        paths: { exact: ['x'] },
+        resolvedFile,
+        fileExists: (name) => name === configPath,
+    })
+    assert.equal(
+        (
+            await createClassicTypeScriptModuleResolver(
+                absentFile.module
+            ).resolve('exact', consumer)
+        ).status,
+        'unresolved'
+    )
+
+    const unsupported = createClassicTypeScriptModuleResolver({
+        version: 7,
+        sys: {},
+    })
+    assert.equal(unsupported.capability.supported, false)
+    const unsupportedResult = await unsupported.resolve('x', consumer)
+    assert.equal(unsupportedResult.status, 'unsupported')
+    if (unsupportedResult.status === 'unsupported')
+        assert.match(unsupportedResult.reason, /unknown|missing/u)
+})
+
+class V7ApiFixture {
+    static mode: 'program' | 'filesystem' | 'none' | 'parse-error' = 'program'
+    static paths: Record<string, string[]> = { '~/*': ['./src/*'] }
+    static projectFiles: string[] = []
+    static closes = 0
+    static disposes = 0
+    constructor(_options?: { cwd?: string }) {
+        /* The fixture records no constructor state. */
+    }
+    parseConfigFile(): {
+        options: { paths?: Record<string, string[]> }
+        fileNames: string[]
+    } {
+        if (V7ApiFixture.mode === 'parse-error') throw new Error('parse')
+        return { options: { paths: V7ApiFixture.paths }, fileNames: [] }
+    }
+    updateSnapshot() {
+        return {
+            getProject: () =>
+                V7ApiFixture.mode === 'program'
+                    ? {
+                          compilerOptions: {},
+                          rootFiles: V7ApiFixture.projectFiles.slice(0, 1),
+                          program: {
+                              getSourceFileNames: () =>
+                                  V7ApiFixture.projectFiles.slice(1),
+                          },
+                      }
+                    : undefined,
+            dispose() {
+                V7ApiFixture.disposes += 1
+            },
+        }
+    }
+    close() {
+        V7ApiFixture.closes += 1
+        if (V7ApiFixture.closes < 0) throw new Error('unreachable')
+    }
+}
+
+test('V7 resolver covers version/factory/config/program/filesystem/cache and disposal boundaries', async () => {
+    const root = await tempRoot()
+    const configPath = await file(root, 'tsconfig.json', '{}')
+    const consumer = await file(root, 'src/consumer.ts')
+    const target = await file(root, 'src/value.ts')
+    V7ApiFixture.projectFiles = [target]
+    V7ApiFixture.paths = { '~/*': ['./src/*'], exact: ['./src/value.ts'] }
+    V7ApiFixture.mode = 'program'
+    V7ApiFixture.closes = 0
+    V7ApiFixture.disposes = 0
+
+    const resolver = createV7ModuleResolver(
+        { version: '7.0.2' },
+        {
+            cwd: root,
+            v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+        }
+    )
+    assert.equal(
+        (await resolver.resolve('~/value.js', consumer)).status,
+        'resolved'
+    )
+    assert.equal((await resolver.resolve('exact', consumer)).status, 'resolved')
+    assert.equal(
+        (await resolver.resolve('react', consumer)).status,
+        'unresolved'
+    )
+    assert.equal(V7ApiFixture.disposes, 2)
+    await resolver.dispose?.()
+    assert.equal(V7ApiFixture.closes, 1)
+    await resolver.dispose?.()
+
+    V7ApiFixture.mode = 'filesystem'
+    const filesystem = createV7ModuleResolver(
+        { version: '7.0.3' },
+        {
+            v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+        }
+    )
+    assert.equal(
+        (await filesystem.resolve('~/value.js', consumer)).status,
+        'resolved'
+    )
+    assert.equal(
+        (await filesystem.resolve('~/missing', consumer)).status,
+        'unresolved'
+    )
+
+    V7ApiFixture.mode = 'parse-error'
+    const parseError = createV7ModuleResolver(
+        { version: '7.0.4' },
+        {
+            v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+        }
+    )
+    assert.equal(
+        (await parseError.resolve('~/value', consumer)).status,
+        'unresolved'
+    )
+
+    const outside = createV7ModuleResolver(
+        { version: '7.1.0' },
+        {
+            v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+        }
+    )
+    assert.equal((await outside.resolve('x', consumer)).status, 'unsupported')
+    const shortVersion = createV7ModuleResolver(
+        { version: '7' },
+        {
+            allowedVersionRange: ['7', '8'],
+            v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+        }
+    )
+    assert.equal(
+        (await shortVersion.resolve('react', consumer)).status,
+        'unresolved'
+    )
+    const unknown = createV7ModuleResolver(null, {
+        v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+    })
+    assert.equal((await unknown.resolve('x', consumer)).status, 'unsupported')
+    const noApi = createV7ModuleResolver(
+        { version: '7.0.2' },
+        { v7ModuleFactory: async () => ({}) }
+    )
+    assert.equal((await noApi.resolve('x', consumer)).status, 'unsupported')
+    const dynamicNoApi = createV7ModuleResolver(
+        { version: '7.0.2' },
+        { v7ImportSpecifier: 'node:path' }
+    )
+    assert.equal(
+        (await dynamicNoApi.resolve('x', consumer)).status,
+        'unsupported'
+    )
+    const nullFactory = createV7ModuleResolver(
+        { version: '7.0.2' },
+        { v7ModuleFactory: async () => null }
+    )
+    assert.equal(
+        (await nullFactory.resolve('x', consumer)).status,
+        'unsupported'
+    )
+    const defaultNullFactory = createV7ModuleResolver({ version: '7.0.2' })
+    assert.equal(
+        (await defaultNullFactory.resolve('x', consumer)).status,
+        'unsupported'
+    )
+    const throwingCtor = createV7ModuleResolver(
+        { version: '7.0.2' },
+        {
+            v7ModuleFactory: async () => ({
+                API: class {
+                    constructor() {
+                        throw new Error('ctor')
+                    }
+                },
+            }),
+        }
+    )
+    assert.equal(
+        (await throwingCtor.resolve('x', consumer)).status,
+        'unsupported'
+    )
+
+    await rm(configPath)
+    const noConfig = createV7ModuleResolver(
+        { version: '7.0.2' },
+        {
+            v7ModuleFactory: async () => ({ API: V7ApiFixture }),
+        }
+    )
+    assert.equal((await noConfig.resolve('x', consumer)).status, 'unresolved')
+
+    await file(root, 'tsconfig.json', '{}')
+    class NoPathsApi extends V7ApiFixture {
+        override parseConfigFile() {
+            return { options: {}, fileNames: [] }
+        }
+    }
+    const noPathsV7 = createV7ModuleResolver(
+        { version: '7.0.2' },
+        {
+            v7ModuleFactory: async () => ({ API: NoPathsApi }),
+        }
+    )
+    assert.equal(
+        (await noPathsV7.resolve('alias', consumer)).status,
+        'unresolved'
+    )
+
+    class ExactStarApi extends V7ApiFixture {
+        override parseConfigFile() {
+            return {
+                options: { paths: { exact: ['./src/*'] } },
+                fileNames: [],
+            }
+        }
+    }
+    const exactStar = createV7ModuleResolver(
+        { version: '7.0.2' },
+        {
+            v7ModuleFactory: async () => ({ API: ExactStarApi }),
+        }
+    )
+    assert.equal(
+        (await exactStar.resolve('exact', consumer)).status,
+        'unresolved'
+    )
+})
+
+test('default resolver registry selects classic, V7-with-self-path fallback, and standalone self-paths', async () => {
+    const root = await tempRoot()
+    const consumer = await file(root, 'src/consumer.ts')
+    const target = await file(root, 'src/value.ts')
+    await file(
+        root,
+        'tsconfig.json',
+        JSON.stringify({
+            compilerOptions: { paths: { alias: ['./src/value.ts'] } },
+        })
+    )
+
+    const classic = classicTs({
+        configPath: path.join(root, 'tsconfig.json'),
+        paths: { alias: ['./src/value.ts'] },
+        resolvedFile: target,
+    })
+    const selectedClassic = createDefaultModuleResolverRegistry().select(
+        classic.module
+    )!
+    assert.equal(selectedClassic.capability.strategy, 'classic')
+
+    const selfOnly = createDefaultModuleResolverRegistry().select({
+        version: '7.0.2',
+        sys: {},
+    })!
+    assert.equal(selfOnly.id, 'self-paths')
+    assert.equal((await selfOnly.resolve('alias', consumer)).status, 'resolved')
+
+    const wrapped = createDefaultModuleResolverRegistry({
+        v7: { v7ModuleFactory: async () => null },
+    }).select({ version: '7.0.2', sys: {} })!
+    assert.equal(wrapped.capability.strategy, 'native-program')
+    assert.equal((await wrapped.resolve('alias', consumer)).status, 'resolved')
+    await wrapped.dispose?.()
+
+    V7ApiFixture.mode = 'program'
+    V7ApiFixture.paths = { alias: ['./src/value.ts'] }
+    V7ApiFixture.projectFiles = [target]
+    const wrappedResolved = createDefaultModuleResolverRegistry({
+        v7: { v7ModuleFactory: async () => ({ API: V7ApiFixture }) },
+    }).select({ version: '7.0.2', sys: {} })!
+    assert.equal(
+        (await wrappedResolved.resolve('alias', consumer)).status,
+        'resolved'
+    )
+    await wrappedResolved.dispose?.()
+
+    const defaultPublicResolver = createTypeScriptModuleResolver({
+        version: '7.0.2',
+        sys: {},
+    })
+    assert.equal(defaultPublicResolver.id, 'self-paths')
+    const publicResolver = createTypeScriptModuleResolver(
+        { version: '7.0.2', sys: {} },
+        { configFileName: 'tsconfig.custom.json' }
+    )
+    assert.equal(publicResolver.id, 'self-paths')
+})

@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import { test } from 'vitest'
+
+const prefix =
+    'import { tx } from "@tailwind-x/core";\nexport const a = tx.style({ display: "flex" });\n'
+// A full scan projects every byte TX does not own, so a test can read the
+// owned spans' extent from the projection.
+const analyze = (source: string) =>
+    createTypeScriptFrontend().analyzeModule({
+        fileName: '/lexical-fixture.ts',
+        source,
+        entryId: 'app',
+    })
+
+for (const [label, body] of [
+    ['block local', 'export function ordinary() { const a = 42; return a; }'],
+    ['parameter', 'export function ordinary(a = 42) { return a; }'],
+    [
+        'function var',
+        'export function ordinary() { if (true) { var a = 42; } return a; }',
+    ],
+    [
+        'destructuring',
+        'export function ordinary() { const { a } = { a: 42 }; return { a }; }',
+    ],
+    [
+        'catch binding',
+        'export function ordinary() { try { throw 42; } catch (a) { return a; } }',
+    ],
+    [
+        'loop binding',
+        'export function ordinary() { for (const a of [42]) { return a; } }',
+    ],
+    ['arrow parameter', 'export const ordinary = (a = 42) => a;'],
+    [
+        'type namespace',
+        'export type a = { value: number }; export function ordinary(a: a) { return a.value; }',
+    ],
+] as const) {
+    test(`F07 ownership resolves lexical identities: ${label}`, async () => {
+        const result = await analyze(prefix + body)
+        assert.deepEqual(result.diagnostics, [])
+        assert.equal(
+            result.ownership.find((record) => record.symbolName === 'a')?.class,
+            'TX_EXCLUSIVE'
+        )
+        assert.ok(result.projected.content.includes(body))
+    })
+}
+
+test('F07 shadowed facade and contract receivers remain ordinary JavaScript', async () => {
+    const source =
+        prefix +
+        [
+            'const contract = tx.defineStyleContract("audit", { families: ["display"] });',
+            'export function ordinary(tx, contract) { return [tx.style(), tx["raw"], tx.css.value, contract.style()]; }',
+        ].join('\n')
+    const result = await analyze(source)
+    assert.deepEqual(result.diagnostics, [])
+})
+
+test('F07 actual facade alias and shorthand value references keep their exact ownership', async () => {
+    const result = await analyze(
+        [
+            'import { tx as styling } from "@tailwind-x/core";',
+            'const display = "flex";',
+            'export const a = styling.style({ display });',
+            'export function ordinary(display) { return { display }; }',
+        ].join('\n')
+    )
+    assert.deepEqual(result.diagnostics, [])
+    assert.equal(
+        result.ownership.find((record) => record.symbolName === 'display')
+            ?.class,
+        'TX_EXCLUSIVE'
+    )
+    assert.equal(result.calls.length, 1)
+})
+
+test('F07 does not excuse real TX ownership escapes or extracted facade methods', async () => {
+    // Returning a style value is legal (OPAQUE_STYLE_VALUES.md, A).
+    for (const body of [
+        'const extracted = tx.style;',
+        'export function ordinary() { return tx; }',
+    ]) {
+        const result = await analyze(prefix + body)
+        assert.ok(
+            result.diagnostics.some(
+                (item) => item.code === 'TX1505' || item.code === 'TX1006'
+            ),
+            body
+        )
+    }
+})

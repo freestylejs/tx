@@ -1,0 +1,1071 @@
+import assert from 'node:assert/strict'
+import ts from '@tailwind-x/frontend-js/typescript'
+import { TxError } from '@tailwind-x/spec'
+import { test } from 'vitest'
+import {
+    type ExternalExportResolver,
+    StaticEvaluator,
+} from '../src/evaluator.js'
+import type { StaticValue } from '../src/types.js'
+
+const TX_IMPORT = 'import { tx } from "./tx-facade";\n'
+
+function evaluator(
+    source: string,
+    externalValues: Readonly<Record<string, StaticValue>> = {}
+): StaticEvaluator {
+    const fileName = '/virtual/evaluator-coverage.ts'
+    const sourceFile = ts.createSourceFile(
+        fileName,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS
+    )
+    const external: ExternalExportResolver = {
+        async resolveImportedValue(specifier, importedName) {
+            return externalValues[`${specifier}#${importedName}`]
+        },
+    }
+    return new StaticEvaluator(sourceFile, 'app', external, './tx-facade')
+}
+
+async function declaration(
+    source: string,
+    name: string,
+    externalValues: Readonly<Record<string, StaticValue>> = {}
+): Promise<StaticValue> {
+    return evaluator(source, externalValues).evaluateDeclaration(name)
+}
+
+async function expectDeclarationError(
+    source: string,
+    name: string,
+    code: string,
+    pattern?: RegExp,
+    externalValues: Readonly<Record<string, StaticValue>> = {}
+): Promise<void> {
+    await assert.rejects(
+        declaration(source, name, externalValues),
+        (error: unknown) =>
+            error instanceof TxError &&
+            error.diagnostic.code === code &&
+            (pattern ? pattern.test(error.message) : true)
+    )
+}
+
+async function evaluateResult(source: string) {
+    return evaluator(source).evaluate()
+}
+
+async function evaluateLastExpression(source: string): Promise<StaticValue> {
+    const fileName = '/virtual/evaluator-direct-expression.ts'
+    const sourceFile = ts.createSourceFile(
+        fileName,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS
+    )
+    const instance = new StaticEvaluator(
+        sourceFile,
+        'app',
+        {
+            async resolveImportedValue() {
+                return undefined
+            },
+        },
+        './tx-facade'
+    )
+    const statement = [...sourceFile.statements]
+        .reverse()
+        .find(ts.isExpressionStatement)
+    assert.ok(statement)
+    return instance.evaluateExpression(statement.expression)
+}
+
+test('an unconfigured evaluator rejects untrusted TX-like imports instead of granting facade authority', async () => {
+    const parsed = ts.createSourceFile(
+        '/virtual/ordinary.ts',
+        'import { tx } from "./ordinary"; export const value = tx.style({ display: "flex" });',
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS
+    )
+    const instance = new StaticEvaluator(parsed, 'app', {
+        async resolveImportedValue() {
+            return undefined
+        },
+    })
+    const result = await instance.evaluate()
+    assert.deepEqual(result.txBindings, [])
+    assert.deepEqual(result.calls, [])
+    assert.deepEqual(
+        result.diagnostics.map((diagnostic) => diagnostic.code),
+        ['TX1006']
+    )
+})
+
+test('static expression grammar covers primitive wrappers, unary, conditional, binary and template branches', async () => {
+    const source = [
+        'const text = "x";',
+        'const parenthesized = (text);',
+        'const asValue = text as string;',
+        'const asserted = <string>text;',
+        'const satisfied = text satisfies string;',
+        'const nonNull = text!;',
+        'const templatePlain = `plain`;',
+        'const number = 2;',
+        'const negative = -number;',
+        'const positive = +number;',
+        'const notTrue = !true;',
+        'const notFalse = !false;',
+        'const notNull = !null;',
+        'const notUndefined = !undefined;',
+        'const conditionalTrue = true ? "yes" : "no";',
+        'const conditionalFalse = false ? "yes" : "no";',
+        'const orFalse = false || "right";',
+        'const orTrue = true || "right";',
+        'const nullishNull = null ?? "right";',
+        'const nullishUndefined = undefined ?? "right";',
+        'const nullishValue = "left" ?? "right";',
+        'const template = `a${number}-${true}`;',
+        'const badUnary = ~number;',
+        'const badCondition = number ? "yes" : "no";',
+        'const badBinary = number + 1;',
+        'const badOr = number || "right";',
+        'const object = { value: "x" };',
+        'const badTemplate = `x${object}`;',
+        'const unsupported = () => 1;',
+    ].join('\n')
+
+    const values = new Map<string, StaticValue>([
+        ['parenthesized', 'x'],
+        ['asValue', 'x'],
+        ['asserted', 'x'],
+        ['satisfied', 'x'],
+        ['nonNull', 'x'],
+        ['templatePlain', 'plain'],
+        ['negative', -2],
+        ['positive', 2],
+        ['notTrue', false],
+        ['notFalse', true],
+        ['notNull', true],
+        ['notUndefined', true],
+        ['conditionalTrue', 'yes'],
+        ['conditionalFalse', 'no'],
+        ['orFalse', 'right'],
+        ['orTrue', true],
+        ['nullishNull', 'right'],
+        ['nullishUndefined', 'right'],
+        ['nullishValue', 'left'],
+        ['template', 'a2-true'],
+    ])
+    const instance = evaluator(source)
+    for (const [name, expected] of values) {
+        assert.deepEqual(
+            await instance.evaluateDeclaration(name),
+            expected,
+            name
+        )
+    }
+    for (const name of [
+        'badUnary',
+        'badCondition',
+        'badBinary',
+        'badOr',
+        'badTemplate',
+    ]) {
+        await assert.rejects(
+            instance.evaluateDeclaration(name),
+            /TX1001/u,
+            name
+        )
+    }
+    await assert.rejects(instance.evaluateDeclaration('unsupported'), /TX1504/u)
+    await assert.rejects(instance.evaluateDeclaration('missing'), /TX1001/u)
+})
+
+test('imports, declaration cycles and enum evaluation cover cache, missing, ambient, auto-number and cyclic branches', async () => {
+    const source = [
+        'import { value as imported, missing } from "./dep";',
+        'const useImported = imported;',
+        'const useMissing = missing;',
+        'const a = b;',
+        'const b = a;',
+        'enum Numeric { A, B, C = 8, D }',
+        'enum Stringy { A = "a", B = "b" }',
+        'enum BadString { A = "a", B }',
+        'declare enum Ambient { A = 1 }',
+        'enum BoolValue { A = true as never }',
+        'enum Cyclic { A = Cyclic.A }',
+        'const numeric = Numeric;',
+        'const stringy = Stringy;',
+        'const badString = BadString;',
+        'const ambient = Ambient;',
+        'const boolValue = BoolValue;',
+        'const cyclic = Cyclic;',
+    ].join('\n')
+    const external = { './dep#value': 'external' } as const
+    const instance = evaluator(source, external)
+    assert.equal(await instance.evaluateDeclaration('useImported'), 'external')
+    assert.equal(await instance.evaluateDeclaration('useImported'), 'external')
+    await assert.rejects(instance.evaluateDeclaration('useMissing'), /TX1006/u)
+    await assert.rejects(instance.evaluateDeclaration('a'), /TX1005/u)
+
+    const numeric = await instance.evaluateDeclaration('numeric')
+    assert.equal(typeof numeric, 'object')
+    assert.equal((numeric as { kind?: string }).kind, 'enum')
+    if (
+        typeof numeric === 'object' &&
+        numeric &&
+        'kind' in numeric &&
+        numeric.kind === 'enum'
+    ) {
+        assert.deepEqual(
+            [...numeric.members],
+            [
+                ['A', 0],
+                ['B', 1],
+                ['C', 8],
+                ['D', 9],
+            ]
+        )
+    }
+    const stringy = await instance.evaluateDeclaration('stringy')
+    assert.equal(typeof stringy, 'object')
+    await assert.rejects(
+        instance.evaluateDeclaration('badString'),
+        /must follow a numeric member/u
+    )
+    await assert.rejects(
+        instance.evaluateDeclaration('ambient'),
+        /Ambient enum/u
+    )
+    await assert.rejects(
+        instance.evaluateDeclaration('boolValue'),
+        /static string or number/u
+    )
+    await assert.rejects(
+        instance.evaluateDeclaration('cyclic'),
+        /Cyclic enum reference/u
+    )
+})
+
+test('array and object grammar covers spreads, shorthand, methods, computed variants and utilities contracts', async () => {
+    const source = [
+        TX_IMPORT,
+        'const one = 1;',
+        'const arr = [one, 2];',
+        'const spreadArr = [0, ...arr, 3];',
+        'const badArraySpread = [...one];',
+        'const obj = { a: 1, "b": 2, 3: 3 };',
+        'const shorthand = { one };',
+        'const spreadObj = { ...obj, c: 4 };',
+        'const badObjectSpread = { ...one };',
+        'const token = tx.token();',
+        'const badKindSpread = { ...token };',
+        'const fragment = tx.fragment({ display: "flex" });',
+        'const fragmentSpread = { ...fragment, color: "text-red-500" };',
+        'const variant = tx.condition("hover");',
+        'const computed = { [variant]: { display: "grid" } };',
+        'const badComputed = { ["hover"]: 1 };',
+        'const methodObject = { method() { return 1 } };',
+        'const utilitiesScalar = { utilities: "custom" };',
+        'const utilitiesArray = { utilities: ["a", "b"] };',
+        'const utilitiesEmpty = { utilities: "" };',
+        'const utilitiesEmptyArray = { utilities: [] };',
+        'const utilitiesBadArray = { utilities: ["a", ""] };',
+        'const utilitiesBadType = { utilities: 1 };',
+    ].join('\n')
+    const instance = evaluator(source)
+    for (const name of [
+        'spreadArr',
+        'obj',
+        'shorthand',
+        'spreadObj',
+        'fragmentSpread',
+        'computed',
+        'utilitiesScalar',
+        'utilitiesArray',
+    ]) {
+        assert.ok(await instance.evaluateDeclaration(name), name)
+    }
+    for (const [name, code] of [
+        ['badArraySpread', 'TX1002'],
+        ['badObjectSpread', 'TX1002'],
+        ['badKindSpread', 'TX1002'],
+        ['badComputed', 'TX1004'],
+        ['methodObject', 'TX1504'],
+        ['utilitiesEmpty', 'TX1001'],
+        ['utilitiesEmptyArray', 'TX1001'],
+        ['utilitiesBadArray', 'TX1001'],
+        ['utilitiesBadType', 'TX1001'],
+    ] as const) {
+        await assert.rejects(
+            instance.evaluateDeclaration(name),
+            (error: unknown) =>
+                error instanceof TxError && error.diagnostic.code === code,
+            name
+        )
+    }
+})
+
+test('property and element access cover tokens, objects, arrays, enums, variables, handles and native lookup rejection', async () => {
+    const source = [
+        TX_IMPORT,
+        'export const tokens = tx.defineTokens({ color: { brand: tx.token(), nested: { DEFAULT: tx.token(), other: tx.token() } } });',
+        'const namespace = tokens.color;',
+        'const tokenRef = tokens.color.brand;',
+        'const tokenPath = tokens.color.nested;',
+        'const tokenDefaultByElement = tokens["color"]["nested"]["DEFAULT"];',
+        'const badNamespace = tokens.spacing;',
+        'const badTokenPath = tokens.color.missing;',
+        'const nativeRoot = tokens.native;',
+        'const nativeNs = tokens.native.color;',
+        'const badNativeKey = tokens.native.color["red-500"];',
+        'const variable = tx.css.variable("width", { name: "progress" });',
+        'const variableRef = variable.ref;',
+        'const sheet = tx.create({ root: { display: "flex" } });',
+        'const handle = sheet.root;',
+        'const badHandle = sheet.missing;',
+        'const inlineHandle = tx.style({ display: "grid" }).handle;',
+        'enum E { A = "a" }',
+        'const enumValue = E.A;',
+        'const badEnum = E.Missing;',
+        'const object = { a: 1 };',
+        'const objectProperty = object.a;',
+        'const objectElement = object["a"];',
+        'const badObjectProperty = object.missing;',
+        'const badObjectElement = object["missing"];',
+        'const array = ["zero"] as const;',
+        'const arrayElement = array[0];',
+        'const badArrayElement = array[4];',
+        'const primitiveProperty = "x".length;',
+        'const primitiveElement = "x"[0];',
+        'const badDynamicKey = object[{} as never];',
+    ].join('\n')
+    const instance = evaluator(source)
+    for (const name of [
+        'namespace',
+        'tokenRef',
+        'tokenPath',
+        'tokenDefaultByElement',
+        'nativeRoot',
+        'nativeNs',
+        'variableRef',
+        'handle',
+        'inlineHandle',
+        'enumValue',
+        'objectProperty',
+        'objectElement',
+        'arrayElement',
+    ]) {
+        assert.ok(await instance.evaluateDeclaration(name), name)
+    }
+    for (const name of [
+        'badNamespace',
+        'badTokenPath',
+        'badNativeKey',
+        'badHandle',
+        'badEnum',
+        'badObjectProperty',
+        'badObjectElement',
+        'badArrayElement',
+        'primitiveProperty',
+        'primitiveElement',
+        'badDynamicKey',
+    ]) {
+        await assert.rejects(
+            instance.evaluateDeclaration(name),
+            /TX1004/u,
+            name
+        )
+    }
+})
+
+test('TX root method validation covers variant/raw/token/value helpers/variables/contracts/recipes and handle markers', async () => {
+    const cases: Array<readonly [string, string]> = [
+        ['tx.condition()', 'TX1102'],
+        ['tx.condition("a", "b")', 'TX1102'],
+        ['tx.condition(1)', 'TX1102'],
+        ['tx.condition("")', 'TX1102'],
+        ['tx.condition("hover:flex")', 'TX1102'],
+        ['tx.css.raw()', 'TX1001'],
+        ['tx.css.raw("a", "b")', 'TX1001'],
+        ['tx.css.raw(1)', 'TX1001'],
+        ['tx.css.raw("")', 'TX1001'],
+        ['tx.css.cssValue("x")', 'TX1001'],
+        ['tx.token({}, {})', 'TX1001'],
+        ['tx.token("x")', 'TX1001'],
+        ['tx.token({ unknown: true })', 'TX1001'],
+        ['tx.token({ description: 1 })', 'TX1001'],
+        ['tx.token({ deprecated: 1 })', 'TX1001'],
+        ['tx.token({ override: "other" })', 'TX1264'],
+        ['tx.defineTokens({})', 'TX1252'],
+        ['tx.defineTokens({ color: { brand: "x" } })', 'TX1001'],
+        ['tx.defineTokens({ color: { brand: tx.css.raw("flex") } })', 'TX1001'],
+        ['tx.css.shadow()', 'TX1261'],
+        ['tx.css.shadow(null)', 'TX1261'],
+        ['tx.css.shadow({})', 'TX1261'],
+        ['tx.css.shadow("x")', 'TX1261'],
+        ['tx.css.shadow([])', 'TX1261'],
+        ['tx.css.shadow([1])', 'TX1001'],
+        ['tx.css.cubicBezier(0, 1, 2)', 'TX1261'],
+        ['tx.css.cubicBezier(0, 1, "x", 2)', 'TX1261'],
+        ['tx.css.animation("x")', 'TX1262'],
+        ['tx.css.animation({ value: "spin" })', 'TX1262'],
+        ['tx.css.variable("width")', 'TX1001'],
+        ['tx.css.variable(1, { name: "x" })', 'TX1001'],
+        ['tx.css.variable("width", "x")', 'TX1001'],
+        ['tx.css.variable("width", {})', 'TX1001'],
+        ['tx.css.variable("width", { name: "" })', 'TX1001'],
+        ['tx.css.variable("width", { name: "   " })', 'TX1001'],
+        ['tx.style(...[{ display: "flex" }])', 'TX1002'],
+        ['tx.fragment("x")', 'TX1001'],
+        ['tx.defineStyleContract("x")', 'TX1001'],
+        ['tx.defineStyleContract(1, {})', 'TX1001'],
+        ['tx.defineStyleContract("", {})', 'TX1001'],
+        ['tx.defineStyleContract("   ", {})', 'TX1001'],
+        ['tx.defineStyleContract("x", "bad")', 'TX1001'],
+        ['tx.recipe("bad")', 'TX1001'],
+        ['tx.slotRecipe("bad")', 'TX1001'],
+    ]
+    for (const [expression, code] of cases) {
+        const result = await evaluateResult(
+            `${TX_IMPORT}export const value = ${expression};`
+        )
+        assert.ok(
+            result.diagnostics.some((diagnostic) => diagnostic.code === code),
+            `${expression} -> ${code}: ${JSON.stringify(result.diagnostics)}`
+        )
+    }
+
+    const valid = await evaluateResult(
+        [
+            TX_IMPORT,
+            'export const variant = tx.condition("[&:hover]");',
+            'export const escapedVariant = tx.condition("foo\\\\:bar");',
+            'export const raw = tx.css.raw("[&:hover]");',
+            'export const escapedRaw = tx.css.raw("foo\\\\:bar");',
+            'export const token = tx.token({ description: "x", deprecated: "soon", override: "tailwind-default" });',
+            'export const shadow = tx.css.shadow(["0 0 1px red"]);',
+            'export const easing = tx.css.cubicBezier(0, 0.5, 1, 1);',
+            'export const animation = tx.css.animation({ value: "spin 1s", keyframes: { from: { opacity: "opacity-0" }, to: { opacity: "opacity-100" } } });',
+            'export const variable = tx.css.variable("width", { name: "progress" });',
+            'export const fragment = tx.fragment({ display: "flex" });',
+            'export const contract = tx.defineStyleContract("Button", { families: ["display"] });',
+            'export const recipe = tx.recipe({ base: tx.style({ display: "flex" }) });',
+            'export const slots = tx.slotRecipe({ slots: ["root"] });',
+            'export const style = tx.style({ display: "grid" });',
+            'export const composed = tx.compose(style);',
+            'export const properties = tx.props(style, variable.set(1));',
+            'export const className = tx.className(style);',
+        ].join('\n')
+    )
+    assert.deepEqual(valid.diagnostics, [])
+    assert.ok(valid.calls.length >= 10)
+})
+
+test('contract receiver validation covers style success, invalid args, removed methods (including accept) and variable binding rejection', async () => {
+    const source = [
+        TX_IMPORT,
+        'export const contract = tx.defineStyleContract("Button", { families: ["display"] });',
+        'export const style = contract.style({ display: "flex" });',
+        'export const composed = tx.compose(style);',
+        'export const badStyle = contract.style("x");',
+        'export const removedAccept = contract.accept(style);',
+        'export const extracted = contract.style;',
+        'export const removed = contract.create({ display: "flex" });',
+        'export const variable = tx.css.variable("width", { name: "progress" });',
+        'export const directBinding = tx.css.variable("height", { name: "direct" }).set(2);',
+        'export const badSetArity = variable.set();',
+        'export const badSetType = variable.set({});',
+        'export const badCompose = tx.compose(variable.set(1));',
+        'export const badClass = tx.className([variable.set(1)]);',
+    ].join('\n')
+    const result = await evaluateResult(source)
+    assert.ok(result.calls.some((call) => call.method === 'contract.style'))
+    assert.equal(
+        result.calls.some(
+            (call) => (call.method as string) === 'contract.accept'
+        ),
+        false
+    )
+    assert.equal(
+        (result.exports.directBinding as { kind?: string } | undefined)?.kind,
+        'variable-binding'
+    )
+    await expectDeclarationError(
+        `${TX_IMPORT}const variable = tx.css.variable("width", { name: "progress" }); const invalid = variable.set();`,
+        'invalid',
+        'TX1001',
+        /variable\.set requires/u
+    )
+    await expectDeclarationError(
+        `${TX_IMPORT}const variable = tx.css.variable("width", { name: "progress" }); const invalid = variable.set({});`,
+        'invalid',
+        'TX1001',
+        /variable\.set requires/u
+    )
+    assert.ok(
+        result.diagnostics.some(
+            (d) =>
+                d.code === 'TX1001' &&
+                /contract\.style requires/u.test(d.message)
+        )
+    )
+    assert.ok(
+        result.diagnostics.some(
+            (d) =>
+                d.code === 'TX1006' &&
+                /Unsupported contract method contract\.accept; a contract has style\(\)/u.test(
+                    d.message
+                )
+        )
+    )
+    assert.ok(result.diagnostics.some((d) => d.code === 'TX1006'))
+})
+
+test('theme family and override validation cover builder/options/native/default-token-reference paths', async () => {
+    const base = [
+        TX_IMPORT,
+        'export const tokens = tx.defineTokens({ color: { brand: tx.token(), nested: { DEFAULT: tx.token(), other: tx.token() } } });',
+    ].join('\n')
+    const invalidExpressions = [
+        'tx.createTheme(tokens)',
+        'tx.createTheme({}, {})',
+        'tx.createTheme(tokens, "bad")',
+        'tx.createTheme(tokens, async (t) => ({ color: { brand: "red" } }))',
+        'tx.createTheme(tokens, (a, b) => ({ color: { brand: "red" } }))',
+        'tx.createTheme(tokens, ({ native }) => ({ color: { brand: "red" } }))',
+        'tx.createTheme(tokens, (t) => { return { color: { brand: "red" } } })',
+        'tx.createTheme(tokens, (t) => ({ color: { brand: t.native } }))',
+        'tx.createTheme(tokens, (t) => ({ color: { brand: tx.compose(t.native.color) } }))',
+        'tx.createTheme(tokens, (t) => ({ color: { brand: t.native.color() } }))',
+        'tx.createTheme(tokens, (t) => ({ color: { brand: t.native.color("") } }))',
+        'tx.createTheme(tokens, (t) => ({ color: { brand: t.native.color(...["red-500"]) } }))',
+        'tx.createTheme(tokens, {}, "bad-options")',
+        'tx.createThemeOverride(tokens, {})',
+        'tx.createThemeOverride(theme)',
+        'tx.createThemeOverride(theme, "bad")',
+    ]
+    for (const [index, expression] of invalidExpressions.entries()) {
+        const prefix =
+            expression.includes('theme') &&
+            expression.startsWith('tx.createThemeOverride')
+                ? `${base}\nexport const theme = tx.createTheme(tokens, { color: { brand: "red", nested: { DEFAULT: "blue", other: "green" } } });\n`
+                : `${base}\n`
+        const result = await evaluateResult(
+            `${prefix}export const x${index} = ${expression};`
+        )
+        assert.ok(result.diagnostics.length > 0, expression)
+    }
+
+    const valid = await evaluateResult(
+        [
+            base,
+            'export const theme = tx.createTheme(tokens, (t) => ({ color: { brand: t.native.color("red-500"), nested: { DEFAULT: "blue", other: "green" } } }), { root: true });',
+            'export const override = tx.createThemeOverride(theme, { color: { brand: "purple" } });',
+            'export const cssA = tx.css.cssValue`color: ${tokens.color.brand}`;',
+            'export const cssB = tx.css.cssValue`color: ${tokens.color.nested}`;',
+            'export const cssPlain = tx.css.cssValue`display:block`;',
+        ].join('\n')
+    )
+    assert.deepEqual(valid.diagnostics, [])
+    assert.ok(valid.calls.some((call) => call.method === 'createTheme'))
+    assert.ok(valid.calls.some((call) => call.method === 'createThemeOverride'))
+
+    // An app's own tokens where its theme belongs: the message names the
+    // theme, and the fix shows the call.
+    const ownTokens = await evaluateResult(
+        `${base}\nexport const theme = tx.createTheme(tokens, { color: { brand: "red", nested: { DEFAULT: "blue", other: "green" } } });\nexport const override = tx.createThemeOverride(tokens, { color: { brand: "purple" } });`
+    )
+    const error = ownTokens.diagnostics.find((item) => item.code === 'TX1252')
+    assert.ok(error, JSON.stringify(ownTokens.diagnostics))
+    assert.match(
+        error.message,
+        /takes the Theme Family that tx\.createTheme returned for these tokens, not their Token Contract/u
+    )
+    assert.match(
+        error.suggestedResolution ?? '',
+        /tx\.createThemeOverride\(appTheme, \{ \.\.\. \}\)/u
+    )
+})
+
+test('tagged templates reject foreign tags and non-token references', async () => {
+    await expectDeclarationError(
+        'const tag = String.raw; const x = tag`hello`;',
+        'x',
+        'TX1007'
+    )
+    const bad = await evaluateResult(
+        `${TX_IMPORT}export const x = tx.css.cssValue` + '`x:${"plain"}`' + ';'
+    )
+    assert.ok(bad.diagnostics.some((d) => d.code === 'TX1259'))
+
+    const missingDefault = await evaluateResult(
+        [
+            TX_IMPORT,
+            'export const tokens = tx.defineTokens({ color: { group: { child: tx.token() }, nestedDefault: { DEFAULT: { child: tx.token() } } } });',
+            'export const a = tx.css.cssValue`x:${tokens.color.group}`;',
+            'export const b = tx.css.cssValue`x:${tokens.color.nestedDefault}`;',
+        ].join('\n')
+    )
+    assert.equal(
+        missingDefault.diagnostics.filter((d) => d.code === 'TX1259').length,
+        2
+    )
+})
+
+test('remaining evaluator invariants cover nested roots, binding-pattern markers, enum/property edges and eliminated TX branches', async () => {
+    const nestedCases = [
+        'export const bad = tx.compose(tx.defineTokens({ color: { x: tx.token() } }));',
+        'export const bad = tx.fragment({ nested: tx.defineTokens({ color: { x: tx.token() } }) });',
+        'export const bad = tx.defineStyleContract("X", { nested: tx.defineTokens({ color: { x: tx.token() } }) });',
+        'export const bad = tx.recipe({ nested: tx.defineTokens({ color: { x: tx.token() } }) });',
+        'export const bad = tx.slotRecipe({ nested: tx.defineTokens({ color: { x: tx.token() } }) });',
+        'export const bad = tx.css.animation({ value: "spin", keyframes: { nested: tx.defineTokens({ color: { x: tx.token() } }) } });',
+    ]
+    for (const declarationSource of nestedCases) {
+        const result = await evaluateResult(`${TX_IMPORT}${declarationSource}`)
+        assert.ok(result.diagnostics.some((item) => item.code === 'TX1003'))
+    }
+
+    const bindingPattern = await evaluateResult(
+        `${TX_IMPORT}const source = {}; const { x = tx.style({ display: "flex" }) } = source;`
+    )
+    assert.ok(bindingPattern.diagnostics.some((item) => item.code === 'TX1003'))
+
+    await expectDeclarationError(
+        'const object = { x: 1 }; const value = Math.max(1, 2);',
+        'value',
+        'TX1007'
+    )
+    await expectDeclarationError(
+        'const object = {}; const value = object.set(1);',
+        'value',
+        'TX1007'
+    )
+    await expectDeclarationError(
+        'const value = globalThis;',
+        'value',
+        'TX1001',
+        /not a module-static binding/u
+    )
+    await expectDeclarationError(
+        `${TX_IMPORT}const value = tx;`,
+        'value',
+        'TX1006'
+    )
+
+    const computedEnum = evaluator(
+        'const key = "A"; enum E { [key] = 1 } const value = E;'
+    )
+    await assert.rejects(
+        computedEnum.evaluateDeclaration('value'),
+        /Computed enum member names/u
+    )
+
+    const eliminated = await evaluateResult(
+        `${TX_IMPORT}export const value = true ? "static" : tx.style({ display: "flex" });`
+    )
+    assert.deepEqual(eliminated.diagnostics, [])
+    assert.equal(eliminated.calls.length, 0)
+
+    for (const declarationSource of [
+        'const tokens = tx.defineTokens({ color: { x: tx.token() } });',
+        'export const tokens = tx.defineTokens({ color: { x: tx.token() } }); const theme = tx.createTheme(tokens, { color: { x: "red" } });',
+        'export const tokens = tx.defineTokens({ color: { x: tx.token() } }); export const theme = tx.createTheme(tokens, { color: { x: "red" } }); const override = tx.createThemeOverride(theme, { color: { x: "blue" } });',
+    ]) {
+        const result = await evaluateResult(`${TX_IMPORT}${declarationSource}`)
+        assert.ok(result.diagnostics.some((item) => item.code === 'TX1003'))
+    }
+
+    const enumInBuilder = await evaluateResult(
+        [
+            TX_IMPORT,
+            'enum Value { A = 1, B }',
+            'export const tokens = tx.defineTokens({ spacing: { x: tx.token() } });',
+            'export const theme = tx.createTheme(tokens, (t) => ({ spacing: { x: `${Value.B}px` } }));',
+        ].join('\n')
+    )
+    assert.deepEqual(enumInBuilder.diagnostics, [])
+
+    const parenVariant = await evaluateResult(
+        `${TX_IMPORT}export const a = tx.condition("supports(foo:bar)"); export const b = tx.css.raw("supports(foo:bar)");`
+    )
+    assert.deepEqual(parenVariant.diagnostics, [])
+
+    const malformedTokenContract = {
+        kind: 'token-contract',
+        entryId: 'app',
+        reference: './dep#tokens',
+        shape: {
+            kind: 'object',
+            fields: [
+                {
+                    key: 'color',
+                    sourceOrder: 0,
+                    value: {
+                        kind: 'object',
+                        fields: [
+                            {
+                                key: 'bad',
+                                sourceOrder: 0,
+                                value: {
+                                    kind: 'raw-candidate',
+                                    candidate: 'flex',
+                                },
+                            },
+                        ],
+                    },
+                },
+            ],
+        },
+    } as never
+    await expectDeclarationError(
+        'import { tokens } from "./dep"; const value = tokens.color.bad;',
+        'value',
+        'TX1004',
+        /is not a token slot/u,
+        { './dep#tokens': malformedTokenContract }
+    )
+    await expectDeclarationError(
+        `${TX_IMPORT}const marker = tx.condition("hover"); const value = marker["x"];`,
+        'value',
+        'TX1004',
+        /Element access is not supported/u
+    )
+
+    const directThemeSource = [
+        TX_IMPORT,
+        'export const tokens = tx.defineTokens({ color: { brand: tx.token() } });',
+        'tx.createTheme(tokens, { color: { brand: "red" } });',
+    ].join('\n')
+    await assert.rejects(
+        evaluateLastExpression(directThemeSource),
+        /must be a module-scope named declaration/u
+    )
+    const directOverrideSource = [
+        TX_IMPORT,
+        'export const tokens = tx.defineTokens({ color: { brand: tx.token() } });',
+        'export const theme = tx.createTheme(tokens, { color: { brand: "red" } });',
+        'tx.createThemeOverride(theme, { color: { brand: "blue" } });',
+    ].join('\n')
+    await assert.rejects(
+        evaluateLastExpression(directOverrideSource),
+        /must be a module-scope named declaration/u
+    )
+
+    const moduleStaticCssExpression = await evaluateResult(
+        `${TX_IMPORT}tx.css.variable("width", { name: "progress" });`
+    )
+    assert.ok(
+        moduleStaticCssExpression.diagnostics.some(
+            (item) => item.code === 'TX1003'
+        )
+    )
+
+    await assert.rejects(
+        evaluateLastExpression(
+            `${TX_IMPORT}tx.defineTokens({ color: { x: tx.token() } });`
+        ),
+        /must be a module-scope named declaration/u
+    )
+
+    const computedTokenKey = await evaluateResult(
+        `${TX_IMPORT}export const variant = tx.condition("hover"); export const tokens = tx.defineTokens({ [variant]: { x: tx.token() } });`
+    )
+    assert.ok(
+        computedTokenKey.diagnostics.some((item) => item.code === 'TX1004')
+    )
+    const computedMetadata = await evaluateResult(
+        `${TX_IMPORT}export const variant = tx.condition("hover"); export const token = tx.token({ [variant]: true });`
+    )
+    assert.ok(
+        computedMetadata.diagnostics.some((item) => item.code === 'TX1004')
+    )
+
+    const anonymousHandle = await evaluateLastExpression(
+        `${TX_IMPORT}tx.style({ display: "flex" }).handle;`
+    )
+    assert.equal(
+        (anonymousHandle as { kind?: string; reference?: string }).kind,
+        'handle'
+    )
+    assert.match(
+        (anonymousHandle as { reference?: string }).reference ?? '',
+        /#anonymous/u
+    )
+
+    const importedMarker = {
+        kind: 'call-marker',
+        method: 'style',
+        args: [],
+    } as never
+    const importedHandle = await declaration(
+        'import { style } from "./dep"; const value = style;',
+        'value',
+        { './dep#style': importedMarker }
+    )
+    assert.equal((importedHandle as { kind?: string }).kind, 'handle')
+    assert.match(
+        (importedHandle as { reference?: string }).reference ?? '',
+        /#style/u
+    )
+
+    const declarationLookup = evaluator('const value = 1;')
+    assert.equal(declarationLookup.getDeclaration('value')?.name, 'value')
+    assert.equal(declarationLookup.getDeclaration('missing'), undefined)
+})
+
+test('evaluate wraps foreign resolver failures as TX diagnostics without swallowing their cause text', async () => {
+    const source = [
+        TX_IMPORT,
+        'import { imported } from "./dep";',
+        'export const style = tx.style({ display: imported });',
+    ].join('\n')
+    for (const failure of [new Error('resolver-error'), 'resolver-string']) {
+        const fileName = '/virtual/evaluator-foreign-failure.ts'
+        const sourceFile = ts.createSourceFile(
+            fileName,
+            source,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TS
+        )
+        const instance = new StaticEvaluator(
+            sourceFile,
+            'app',
+            {
+                async resolveImportedValue() {
+                    throw failure
+                },
+            },
+            './tx-facade'
+        )
+        const result = await instance.evaluate()
+        assert.ok(result.diagnostics.some((item) => item.code === 'TX1001'))
+        assert.ok(
+            result.diagnostics.some((item) =>
+                item.message.includes(
+                    failure instanceof Error ? failure.message : failure
+                )
+            )
+        )
+    }
+})
+
+test('binding grammar covers type-only/import aliases/cross-entry/re-exports/non-const/runtime boundaries and namespace misuse', async () => {
+    const cases = [
+        'import tx from "./tx-facade"; export const x = tx.style({ display: "flex" });',
+        'import * as entry from "./tx-facade"; export const x = entry.tx.style({ display: "flex" });',
+        'import type { tx } from "./tx-facade"; const x = 1;',
+        'import { tx as wrong } from "./other"; export const x = wrong.style({ display: "flex" });',
+        'import { tx as wrong } from "./other"; export const x = wrong.css.raw("flex");',
+        'import { tx } from "@tailwind-x/core/entries/admin"; export const x = tx.style({ display: "flex" });',
+        'export { tx } from "./tx-facade";',
+        'export * from "./tx-facade";',
+        'export { something } from "./tx-facade";',
+        `${TX_IMPORT}export default tx.style({ display: "flex" });`,
+        `${TX_IMPORT}const extracted = tx.style;`,
+        `${TX_IMPORT}const optional = tx?.style({ display: "flex" });`,
+        `${TX_IMPORT}const cssNamespace = tx.css;`,
+        `${TX_IMPORT}const extractedCss = tx.css.raw;`,
+        `${TX_IMPORT}const optionalCss = tx.css?.raw("flex");`,
+        `${TX_IMPORT}const unknown = tx.unknown();`,
+        `${TX_IMPORT}const legacy = tx.contract();`,
+        `${TX_IMPORT}const dynamic = tx["style"]({ display: "flex" });`,
+        `${TX_IMPORT}function runtime() { return tx.style({ display: "flex" }) }`,
+        `${TX_IMPORT}let mutable = tx.style({ display: "flex" });`,
+        `${TX_IMPORT}declare const noInitializer: unknown;`,
+        `${TX_IMPORT}const { value } = { value: tx.style({ display: "flex" }) };`,
+    ]
+    for (const source of cases) {
+        const result = await evaluateResult(source)
+        assert.ok(
+            result.diagnostics.length > 0 || !source.includes('tx.style'),
+            source
+        )
+    }
+
+    const allowedTypeUses = await evaluateResult(
+        [
+            'import { tx } from "@tailwind-x/core/entries/app";',
+            'type TxType = typeof tx;',
+            'type Qualified = typeof tx.style;',
+            'export const style = tx.style({ display: "flex" });',
+        ].join('\n')
+    )
+    assert.deepEqual(allowedTypeUses.diagnostics, [])
+})
+
+test('remaining closed grammar rejects invalid tokens, unary operands and arbitrary receivers', async () => {
+    for (const expression of [
+        'tx.defineTokens()',
+        'tx.defineTokens(1)',
+        'tx.defineTokens({}, {})',
+    ]) {
+        await expectDeclarationError(
+            `${TX_IMPORT}const result = ${expression};`,
+            'result',
+            'TX1001'
+        )
+    }
+    for (const expression of ['!"text"', '!{}']) {
+        await expectDeclarationError(
+            `const result = ${expression};`,
+            'result',
+            'TX1001'
+        )
+    }
+    for (const expression of [
+        'missing.set(1)',
+        '({}).set(1)',
+        '({ native: { color: "red" } }).native.color("red")',
+    ]) {
+        await expectDeclarationError(
+            `const result = ${expression};`,
+            'result',
+            'TX1007'
+        )
+    }
+    await expectDeclarationError(
+        `${TX_IMPORT}const result = tx.css.cssValue\`\${tx.token()}\`;`,
+        'result',
+        'TX1259'
+    )
+    const plainDefault = await evaluateResult('export default 1;')
+    assert.deepEqual(plainDefault.diagnostics, [])
+    const unsupportedContract = await evaluateResult(
+        `${TX_IMPORT}const contract = tx.defineStyleContract("Button", {}); const result = contract.unknown();`
+    )
+    assert.ok(
+        unsupportedContract.diagnostics.some(
+            (d) =>
+                d.code === 'TX1006' &&
+                /Unsupported contract method/u.test(d.message)
+        )
+    )
+})
+
+test('expression evaluation preserves anonymous and local contract provenance and no-op operands', async () => {
+    for (const expression of [
+        'tx.compose(null, false, undefined, [null])',
+        'tx.className(null)',
+        'tx.props(null)',
+    ]) {
+        const value = await evaluateLastExpression(`${TX_IMPORT}${expression};`)
+        assert.ok(
+            value &&
+                typeof value === 'object' &&
+                'kind' in value &&
+                value.kind === 'call-marker'
+        )
+        assert.equal(value.declarationName, undefined)
+    }
+    const contract = await evaluateLastExpression(
+        `${TX_IMPORT}tx.defineStyleContract("Inline", {});`
+    )
+    assert.ok(
+        contract &&
+            typeof contract === 'object' &&
+            'kind' in contract &&
+            contract.kind === 'contract'
+    )
+    assert.equal(contract.declarationName, undefined)
+    for (const expression of ['contract.style({ display: "flex" })']) {
+        const value = await evaluateLastExpression(
+            `${TX_IMPORT}const contract = tx.defineStyleContract("Local", {}); ${expression};`
+        )
+        assert.ok(
+            value &&
+                typeof value === 'object' &&
+                'kind' in value &&
+                value.kind === 'call-marker'
+        )
+        assert.equal(
+            value.contractReference,
+            '/virtual/evaluator-direct-expression.ts#contract'
+        )
+        assert.equal(value.declarationName, undefined)
+    }
+    const handle = await evaluateLastExpression(
+        `${TX_IMPORT}tx.create({ button: { display: "flex" } }).button;`
+    )
+    assert.ok(
+        handle &&
+            typeof handle === 'object' &&
+            'kind' in handle &&
+            handle.kind === 'handle'
+    )
+    assert.equal(
+        handle.reference,
+        '/virtual/evaluator-direct-expression.ts#anonymous.button'
+    )
+    const nested = await evaluateResult(
+        `${TX_IMPORT}const contract = tx.defineStyleContract("Local", {}); const styled = contract.style({ display: "flex" }); const wrapped = [styled];`
+    )
+    assert.deepEqual(nested.diagnostics, [])
+    assert.ok(nested.evaluatedDeclarations.has('styled'))
+    // A contract call nested in another expression is not certified.
+    const inline = await evaluateResult(
+        `${TX_IMPORT}const contract = tx.defineStyleContract("Local", {}); const wrapped = [contract.style({ display: "flex" })];`
+    )
+    assert.deepEqual(
+        inline.diagnostics.map((diagnostic) => diagnostic.code),
+        ['TX1003']
+    )
+})
+
+test('external anonymous contracts retain their imported binding identity', async () => {
+    const contract = await evaluateLastExpression(
+        `${TX_IMPORT}tx.defineStyleContract("Anonymous", {});`
+    )
+    const value = await declaration(
+        'import { contract as local } from "./contract"; const result = local.style({ display: "flex" });',
+        'result',
+        { './contract#contract': contract }
+    )
+    assert.ok(
+        value &&
+            typeof value === 'object' &&
+            'kind' in value &&
+            value.kind === 'call-marker'
+    )
+    assert.equal(
+        value.contractReference,
+        '/virtual/evaluator-direct-expression.ts#local'
+    )
+    assert.equal(value.contractValue, contract)
+})
+
+test('nested theme declaration evaluation restores the outer builder parameter', async () => {
+    const source = `${TX_IMPORT}
+        const outerTokens = tx.defineTokens({ color: { brand: tx.token() } });
+        const innerTokens = tx.defineTokens({ spacing: { gap: tx.token() } });
+        const inner = tx.createTheme(innerTokens, t => ({ spacing: { gap: t.spacing.gap } }));
+        const outer = tx.createTheme(outerTokens, t => ({ dependency: inner, reference: t.color.brand }));
+    `
+    const value = await declaration(source, 'outer')
+    assert.ok(
+        value &&
+            typeof value === 'object' &&
+            'kind' in value &&
+            value.kind === 'theme-family'
+    )
+    const reference = value.values.fields.find(
+        (field) => field.key === 'reference'
+    )?.value
+    assert.ok(
+        reference &&
+            typeof reference === 'object' &&
+            'kind' in reference &&
+            reference.kind === 'token-ref'
+    )
+    assert.equal(
+        reference.contract.reference,
+        '/virtual/evaluator-coverage.ts#outerTokens'
+    )
+})

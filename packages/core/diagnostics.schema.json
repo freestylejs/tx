@@ -1,0 +1,315 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/freestylejs/tx/diagnostics.schema.json",
+    "title": "tailwind-x run report",
+    "description": "One document per `tx check`, `tx build`, `tx prepare` or `tx package` run with `--format json`, and one per cycle of `tx check --watch --format json` or `tx package --watch --format json` (docs/guides/integrations.md, \"Output formats\"). Paths are project-relative.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "format",
+        "tool",
+        "version",
+        "command",
+        "ok",
+        "elapsedMs",
+        "scope",
+        "entries",
+        "diagnostics"
+    ],
+    "properties": {
+        "format": {
+            "const": 1
+        },
+        "tool": {
+            "const": "tailwind-x"
+        },
+        "version": {
+            "type": "string"
+        },
+        "command": {
+            "enum": ["check", "build", "prepare", "package"]
+        },
+        "ok": {
+            "type": "boolean"
+        },
+        "elapsedMs": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entries", "all"],
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "entries": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/entry"
+            }
+        },
+        "diagnostics": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/diagnostic"
+            }
+        },
+        "cycle": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The cycle of `tx check --watch` or `tx package --watch` this document reports; absent for a one-shot run."
+        },
+        "explainSkipped": {
+            "description": "`tx check --explain <class>` was asked but the check has errors, so no class was answered; `entries` names the entries with errors (empty when the failure names none).",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reason", "entries"],
+            "properties": {
+                "reason": {
+                    "const": "errors"
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "explain": {
+            "description": "`tx check --explain <class>` answers (docs/guides/integrations.md, \"Why is (or isn't) my class in the CSS?\").",
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["class", "canonical", "entries"],
+                "properties": {
+                    "class": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "canonical": {
+                        "type": ["string", "null"]
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "emitted",
+                                "reason",
+                                "hostScope",
+                                "origins",
+                                "originCount",
+                                "nearest"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "emitted": {
+                                    "type": "boolean"
+                                },
+                                "reason": {
+                                    "enum": [
+                                        "tx-style",
+                                        "raw-class",
+                                        "source-directive",
+                                        "css-entry",
+                                        "not-a-class",
+                                        "unavailable",
+                                        "other-entry",
+                                        "not-found"
+                                    ]
+                                },
+                                "hostScope": {
+                                    "const": "superset"
+                                },
+                                "origins": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": ["kind", "location"],
+                                        "properties": {
+                                            "kind": {
+                                                "enum": [
+                                                    "tx-style",
+                                                    "raw-class",
+                                                    "source-directive",
+                                                    "css-entry"
+                                                ]
+                                            },
+                                            "location": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": ["file"],
+                                                "properties": {
+                                                    "file": {
+                                                        "type": "string"
+                                                    },
+                                                    "line": {
+                                                        "type": "integer",
+                                                        "minimum": 1
+                                                    },
+                                                    "column": {
+                                                        "type": "integer",
+                                                        "minimum": 1
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "originCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "nearest": {
+                                    "type": ["string", "null"]
+                                },
+                                "otherEntries": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "$defs": {
+        "entry": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "projectionMode"],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "status": {
+                    "enum": ["ok", "error"]
+                },
+                "candidates": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "projectionMode": {
+                    "const": "complete",
+                    "description": "How the entry's token projection reaches Tailwind: always the complete projection (no value lane)."
+                }
+            }
+        },
+        "diagnostic": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "severity", "message", "explain"],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "pattern": "^TX\\d{4}$"
+                },
+                "severity": {
+                    "enum": ["error", "warning"]
+                },
+                "message": {
+                    "type": "string"
+                },
+                "entryId": {
+                    "type": "string"
+                },
+                "location": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["file"],
+                    "properties": {
+                        "file": {
+                            "type": "string",
+                            "pattern": "^(?![A-Za-z]:[\\\\/]|/)"
+                        },
+                        "line": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "column": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "dependentRequired": {
+                        "line": ["column"],
+                        "column": ["line"]
+                    }
+                },
+                "fix": {
+                    "type": "string"
+                },
+                "explain": {
+                    "type": "string",
+                    "pattern": "^tx explain TX\\d{4}$"
+                },
+                "details": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "propertyPath": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "variantPath": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "candidate": {
+                            "type": "string"
+                        },
+                        "key": {
+                            "type": "string"
+                        },
+                        "tokenPath": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "namespace": {
+                            "type": "string"
+                        },
+                        "themeId": {
+                            "type": "string"
+                        },
+                        "variable": {
+                            "type": "string"
+                        },
+                        "root": {
+                            "type": "string"
+                        },
+                        "cssOwner": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

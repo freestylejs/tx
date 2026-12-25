@@ -1,0 +1,5 @@
+import { tx } from "@tailwind-x/core";
+
+export const bad = tx.create({
+  root: { utilities: "bg-nope" },
+});

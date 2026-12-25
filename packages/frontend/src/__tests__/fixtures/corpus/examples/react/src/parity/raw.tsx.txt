@@ -1,0 +1,660 @@
+import { type ReactNode, useState } from 'react'
+import type { ParityThemeMode } from './scenarios.js'
+
+function RawThemeFrame({
+    mode,
+    children,
+}: {
+    readonly mode: ParityThemeMode
+    readonly children: ReactNode
+}) {
+    const modeClass =
+        mode === 'dark' ? 'dark' : mode === 'system' ? 'system' : ''
+    return (
+        <section
+            className={[modeClass, 'min-h-48 bg-surface p-6 text-foreground']
+                .filter(Boolean)
+                .join(' ')}
+        >
+            {children}
+        </section>
+    )
+}
+
+const buttonBase =
+    'inline-flex items-center justify-center gap-2 px-control-x py-control-y rounded-control bg-accent text-foreground font-semibold ease-emphasized hover:bg-accent-hover active:bg-accent-hover'
+
+function RawButton({
+    tone = 'brand',
+    size = 'md',
+    disabled = false,
+    children = 'Action',
+}: {
+    readonly tone?: 'brand' | 'danger' | 'ghost'
+    readonly size?: 'sm' | 'md'
+    readonly disabled?: boolean
+    readonly children?: ReactNode
+}) {
+    const toneClass =
+        tone === 'danger'
+            ? 'bg-red-500'
+            : tone === 'ghost'
+              ? 'bg-transparent'
+              : 'bg-accent'
+    const sizeClass = size === 'sm' ? 'px-2 py-1' : 'px-control-x py-control-y'
+    const compound = tone === 'danger' && size === 'md' ? 'shadow-modal' : ''
+    const disabledClass = disabled ? 'opacity-50 cursor-not-allowed' : ''
+    return (
+        <button
+            type="button"
+            data-parity-id="button-target"
+            disabled={disabled}
+            className={[
+                buttonBase,
+                toneClass,
+                sizeClass,
+                compound,
+                disabledClass,
+            ]
+                .filter(Boolean)
+                .join(' ')}
+        >
+            {children}
+        </button>
+    )
+}
+
+function RawBadge({
+    tone = 'success',
+    target = false,
+    children = 'Ready',
+}: {
+    readonly tone?: 'neutral' | 'success'
+    readonly target?: boolean
+    readonly children?: ReactNode
+}) {
+    const colors =
+        tone === 'neutral'
+            ? 'bg-slate-200 text-slate-700'
+            : 'bg-emerald-100 text-emerald-800'
+    return (
+        <span
+            data-parity-id={target ? 'badge-target' : undefined}
+            className={`inline-flex items-center rounded-full px-2 py-0.5 font-medium text-xs dark:text-white ${colors}`}
+        >
+            {children}
+        </span>
+    )
+}
+
+function RawStack({
+    vertical = false,
+    target = false,
+    className,
+    children,
+}: {
+    readonly vertical?: boolean
+    readonly target?: boolean
+    readonly className?: string
+    readonly children: ReactNode
+}) {
+    return (
+        <div
+            data-parity-id={target ? 'stack-target' : undefined}
+            className={[
+                'flex',
+                vertical ? 'flex-col gap-3' : 'flex-row gap-4',
+                target ? 'w-64 rounded-md border border-border p-3' : '',
+                className,
+            ]
+                .filter(Boolean)
+                .join(' ')}
+        >
+            {children}
+        </div>
+    )
+}
+
+function RawInput({
+    contract = 'style',
+    disabled = false,
+    wide = true,
+    placeholder = 'Email address',
+    ariaLabel = 'Parity input',
+}: {
+    readonly contract?: 'none' | 'style' | 'accepted'
+    readonly disabled?: boolean
+    readonly wide?: boolean
+    readonly placeholder?: string
+    readonly ariaLabel?: string
+}) {
+    const contractClasses =
+        contract === 'none'
+            ? ''
+            : contract === 'accepted'
+              ? 'cursor-pointer hover:opacity-90 focus:bg-blue-50 bg-surface text-foreground'
+              : 'inline-flex items-center rounded-md'
+    return (
+        <input
+            data-parity-id="input-target"
+            aria-label={ariaLabel}
+            placeholder={placeholder}
+            disabled={disabled}
+            className={[
+                wide ? 'w-80' : '',
+                'inset-shadow-control rounded-control border-border bg-surface px-control-x py-compact text-foreground leading-body placeholder-shown:border-muted focus:border-accent focus-visible:border-accent disabled:opacity-50 dark:bg-surface',
+                contractClasses,
+            ].join(' ')}
+        />
+    )
+}
+
+function RawProgress({ initial }: { readonly initial: number }) {
+    const [value, setValue] = useState(initial)
+    return (
+        <RawThemeFrame mode="light">
+            <div className="w-80 rounded-md border border-border p-4">
+                <div
+                    data-parity-id="progress-track"
+                    className="relative h-2 w-full overflow-hidden rounded-full bg-slate-200"
+                >
+                    <div
+                        data-parity-id="progress-fill"
+                        className="absolute inset-y-0 left-0 rounded-full bg-blue-600"
+                        style={{ width: `${value}%` }}
+                    />
+                </div>
+                <button
+                    type="button"
+                    data-parity-id="progress-update"
+                    className="mt-3 rounded bg-blue-600 px-3 py-1 text-white"
+                    onClick={() => setValue(73)}
+                >
+                    Set 73
+                </button>
+            </div>
+        </RawThemeFrame>
+    )
+}
+
+function RawCard({
+    tone = 'neutral',
+    size = 'standard',
+    highlightIcon = false,
+    withIcon = true,
+    wide = true,
+    iconClassName = 'h-5 w-5',
+    children,
+}: {
+    readonly tone?: 'brand' | 'neutral'
+    readonly size?: 'standard' | 'hero'
+    readonly highlightIcon?: boolean
+    readonly withIcon?: boolean
+    readonly wide?: boolean
+    readonly iconClassName?: string
+    readonly children?: ReactNode
+}) {
+    const toneClasses =
+        tone === 'brand'
+            ? 'bg-brand text-surface'
+            : 'bg-surface text-foreground'
+    const hero = size === 'hero' ? 'aspect-card xl:p-8 2xl:p-10' : ''
+    const shadow =
+        tone === 'brand' && size === 'hero' ? 'shadow-modal' : 'shadow-panel'
+    return (
+        <article
+            data-parity-id="card-target"
+            className={[
+                wide ? 'w-80' : '',
+                'rounded-panel hover:shadow-modal sm:p-3 lg:p-6',
+                toneClasses,
+                hero,
+                shadow,
+            ]
+                .filter(Boolean)
+                .join(' ')}
+        >
+            {withIcon ? (
+                <span
+                    data-parity-id="card-icon"
+                    className={[
+                        'block fill-current',
+                        highlightIcon ? 'text-green-500' : '',
+                    ]
+                        .filter(Boolean)
+                        .join(' ')}
+                >
+                    <svg viewBox="0 0 24 24" className={iconClassName}>
+                        <path d="M4 12h16M12 4v16" />
+                    </svg>
+                </span>
+            ) : null}
+            <div className="group">
+                {children ?? (
+                    <>
+                        <h2 className="font-semibold text-xl">Parity card</h2>
+                        <p className="mt-1 text-sm">Slot recipe content</p>
+                    </>
+                )}
+            </div>
+        </article>
+    )
+}
+
+function RawStaticBoard({ mode }: { readonly mode: ParityThemeMode }) {
+    return (
+        <RawThemeFrame mode={mode}>
+            <div
+                data-parity-id="static-board"
+                className="app-only-sentinel grid w-[36rem] grid-cols-2 gap-4 rounded-panel border border-border bg-surface p-6 text-foreground shadow-panel"
+            >
+                <RawButton tone="brand" size="md">
+                    Primary
+                </RawButton>
+                <RawBadge />
+                <RawStack
+                    vertical={true}
+                    className="rounded-md bg-brand-subtle p-2"
+                >
+                    <span>One</span>
+                    <span>Two</span>
+                </RawStack>
+                <RawInput
+                    wide={false}
+                    placeholder="Email"
+                    ariaLabel="Static email"
+                />
+                <RawCard
+                    tone="brand"
+                    size="hero"
+                    wide={false}
+                    iconClassName="h-4 w-4"
+                >
+                    <strong>Card</strong>
+                </RawCard>
+                <span className="group relative inline-flex">
+                    <span className="inline-flex">
+                        <span>Hover</span>
+                    </span>
+                    <span className="pointer-events-none absolute inset-x-0 top-full z-10 mt-2 rounded-md bg-black px-3 py-1 text-center text-white text-xs opacity-0 content-none before:antialiased after:antialiased group-hover:opacity-100">
+                        Tooltip content
+                    </span>
+                </span>
+            </div>
+        </RawThemeFrame>
+    )
+}
+
+function RawStackScenario({
+    useDefault = false,
+}: {
+    readonly useDefault?: boolean
+}) {
+    const [vertical, setVertical] = useState(false)
+    return (
+        <RawThemeFrame mode="light">
+            {useDefault ? null : (
+                <button
+                    type="button"
+                    data-parity-id="stack-toggle"
+                    className="mb-3 rounded-md bg-blue-600 px-3 py-1 text-white"
+                    onClick={() => setVertical(true)}
+                >
+                    Vertical
+                </button>
+            )}
+            <RawStack {...(useDefault ? {} : { vertical })} target={true}>
+                <span className="rounded bg-blue-100 p-2">A</span>
+                <span className="rounded bg-green-100 p-2">B</span>
+            </RawStack>
+        </RawThemeFrame>
+    )
+}
+
+function RawButtonScenario(props: Parameters<typeof RawButton>[0]) {
+    return (
+        <RawThemeFrame mode="light">
+            <RawButton {...props} />
+        </RawThemeFrame>
+    )
+}
+
+function RawCardScenario(props: Parameters<typeof RawCard>[0]) {
+    return (
+        <RawThemeFrame mode="light">
+            <RawCard {...props} />
+        </RawThemeFrame>
+    )
+}
+
+function RawThemeToggleScenario() {
+    return (
+        <RawThemeFrame mode="light">
+            <button
+                data-parity-id="theme-toggle-component"
+                className="dark inline-flex items-center rounded-full bg-blue-950 px-3 py-1.5 text-white"
+            >
+                Theme
+            </button>
+        </RawThemeFrame>
+    )
+}
+
+function RawThemeScenario({
+    mode,
+    override = false,
+}: {
+    readonly mode: ParityThemeMode
+    readonly override?: boolean
+}) {
+    const panel = (
+        <div
+            data-parity-id={override ? 'theme-override' : 'theme-panel'}
+            className="w-80 rounded-panel border border-border bg-accent p-6 text-white shadow-panel"
+        >
+            Theme panel
+        </div>
+    )
+    return (
+        <RawThemeFrame mode={mode}>
+            {override ? (
+                <div className="raw-brand-override">{panel}</div>
+            ) : (
+                panel
+            )}
+        </RawThemeFrame>
+    )
+}
+
+function RawLiveThemeScenario() {
+    const [mode, setMode] = useState<ParityThemeMode>('light')
+    return (
+        <RawThemeFrame mode={mode}>
+            <div
+                data-parity-id="theme-panel"
+                className="w-80 rounded-panel border border-border bg-accent p-6 text-white shadow-panel"
+            >
+                Live theme
+            </div>
+            <button
+                type="button"
+                data-parity-id="theme-toggle"
+                className="mt-3 rounded bg-slate-900 px-3 py-1 text-white"
+                onClick={() => setMode('dark')}
+            >
+                Dark
+            </button>
+        </RawThemeFrame>
+    )
+}
+
+function RawTooltipScenario() {
+    return (
+        <RawThemeFrame mode="light">
+            <span
+                data-parity-id="tooltip-group"
+                className="group relative inline-flex"
+            >
+                <span className="inline-flex">
+                    <span className="rounded bg-slate-100 px-3 py-2">
+                        Hover me
+                    </span>
+                </span>
+                <span
+                    data-parity-id="tooltip-content"
+                    className="pointer-events-none absolute inset-x-0 top-full z-10 mt-2 rounded-md bg-black px-3 py-1 text-center text-white text-xs opacity-0 content-none before:antialiased after:antialiased group-hover:opacity-100"
+                >
+                    Helpful content
+                </span>
+            </span>
+        </RawThemeFrame>
+    )
+}
+
+function RawModalScenario({
+    initial,
+    useDefault = false,
+}: {
+    readonly initial?: boolean
+    readonly useDefault?: boolean
+}) {
+    const [open, setOpen] = useState(initial ?? false)
+    return (
+        <RawThemeFrame mode="light">
+            {useDefault ? null : (
+                <button
+                    type="button"
+                    data-parity-id="modal-toggle"
+                    className="rounded bg-blue-600 px-3 py-1 text-white"
+                    onClick={() => setOpen(true)}
+                >
+                    Open
+                </button>
+            )}
+            <div className="fixed inset-0 z-50 content-none">
+                <div className="fixed z-50 h-full w-full bg-black before:antialiased after:antialiased" />
+                <div
+                    data-parity-id="modal-panel"
+                    data-open={!useDefault && open ? '' : undefined}
+                    className="perspective-modal relative mx-auto mt-24 w-full max-w-md rounded-panel bg-surface text-foreground opacity-0 shadow-modal data-open:opacity-100 md:p-6"
+                >
+                    Modal content
+                </div>
+            </div>
+        </RawThemeFrame>
+    )
+}
+
+function RawPeerScenario() {
+    const [checked, setChecked] = useState(false)
+    return (
+        <RawThemeFrame mode="light">
+            <div className="flex items-center gap-3">
+                <input
+                    data-parity-id="peer-checkbox"
+                    type="checkbox"
+                    className="peer h-4 w-4"
+                    checked={checked}
+                    onChange={(event) =>
+                        setChecked(event.currentTarget.checked)
+                    }
+                />
+                <span
+                    data-parity-id="peer-label"
+                    className="font-medium text-caption tracking-heading peer-checked:text-accent"
+                >
+                    Peer label
+                </span>
+                {/* Plain Tailwind classes beside tx styles reach the entry CSS. */}
+                <span className="sr-only content-auto peer-checked:opacity-100">
+                    Peer checked state
+                </span>
+            </div>
+        </RawThemeFrame>
+    )
+}
+
+function RawPseudoScenario() {
+    return (
+        <RawThemeFrame mode="light">
+            <span
+                data-parity-id="pseudo-target"
+                className="before:parity-before-content after:parity-after-content inline-flex gap-2 rounded-md bg-slate-100 p-2 before:bg-blue-500 before:p-1 before:text-white after:bg-green-500 after:p-1 after:text-white"
+            >
+                center
+            </span>
+        </RawThemeFrame>
+    )
+}
+
+function RawChildSvgScenario() {
+    return (
+        <RawThemeFrame mode="light">
+            <span className="block [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-current">
+                <svg
+                    data-parity-id="child-svg"
+                    viewBox="0 0 24 24"
+                    aria-label="Child SVG"
+                >
+                    <path d="M4 12h16M12 4v16" />
+                </svg>
+            </span>
+        </RawThemeFrame>
+    )
+}
+
+function RawAdminScenario({ mode }: { readonly mode: ParityThemeMode }) {
+    const modeClass =
+        mode === 'dark' ? 'dark' : mode === 'system' ? 'system' : ''
+    return (
+        <main
+            className={[
+                'raw-admin-theme grid min-h-screen place-items-center bg-surface text-foreground',
+                modeClass,
+            ]
+                .filter(Boolean)
+                .join(' ')}
+        >
+            <section
+                data-parity-id="admin-panel"
+                className="admin-only-sentinel w-full max-w-md rounded-lg border border-border bg-surface p-8 text-center shadow-panel"
+            >
+                <h1 className="font-semibold text-2xl text-accent">Admin</h1>
+                <p className="mt-2 text-sm">
+                    Independent admin entry with its own theme.
+                </p>
+            </section>
+        </main>
+    )
+}
+
+export function RawParityScenario({
+    id,
+    mode,
+}: {
+    readonly id: string
+    readonly mode: ParityThemeMode
+}) {
+    switch (id) {
+        case 'static-board-light':
+        case 'static-board-dark':
+            return <RawStaticBoard mode={mode} />
+        case 'hydration-app':
+            return (
+                <div data-parity-id="hydration-root">
+                    <RawStaticBoard mode={mode} />
+                </div>
+            )
+        case 'badge-default':
+            return (
+                <RawThemeFrame mode="light">
+                    <RawBadge tone="neutral" target={true}>
+                        Default badge
+                    </RawBadge>
+                </RawThemeFrame>
+            )
+        case 'stack-default':
+            return <RawStackScenario useDefault={true} />
+        case 'stack-horizontal':
+        case 'stack-vertical':
+            return <RawStackScenario />
+        case 'progress-zero':
+            return <RawProgress initial={0} />
+        case 'progress-thirty-seven':
+            return <RawProgress initial={37} />
+        case 'progress-hundred':
+            return <RawProgress initial={100} />
+        case 'progress-live-update':
+            return <RawProgress initial={37} />
+        case 'button-default':
+            return <RawButtonScenario />
+        case 'button-brand':
+        case 'button-hover':
+        case 'button-active':
+            return <RawButtonScenario tone="brand" size="md" />
+        case 'button-danger-compound':
+            return <RawButtonScenario tone="danger" size="md" />
+        case 'button-ghost':
+            return <RawButtonScenario tone="ghost" size="md" />
+        case 'button-disabled':
+            return <RawButtonScenario tone="brand" size="md" disabled={true} />
+        case 'card-default':
+            return <RawCardScenario withIcon={false} />
+        case 'card-neutral-standard':
+            return <RawCardScenario tone="neutral" size="standard" />
+        case 'card-icon-override':
+            return (
+                <RawCardScenario
+                    tone="neutral"
+                    size="standard"
+                    highlightIcon={true}
+                />
+            )
+        case 'card-brand-hero':
+        case 'card-responsive-mobile':
+        case 'card-responsive-sm':
+        case 'card-responsive-lg':
+        case 'card-responsive-xl':
+        case 'card-responsive-2xl':
+            return <RawCardScenario tone="brand" size="hero" />
+        case 'theme-toggle-default':
+            return <RawThemeToggleScenario />
+        case 'theme-light':
+        case 'theme-dark':
+        case 'theme-system-light':
+        case 'theme-system-dark':
+            return <RawThemeScenario mode={mode} />
+        case 'theme-override-light':
+        case 'theme-override-dark':
+            return <RawThemeScenario mode={mode} override={true} />
+        case 'theme-live-update':
+            return <RawLiveThemeScenario />
+        case 'input-no-xstyle':
+            return (
+                <RawThemeFrame mode="light">
+                    <RawInput contract="none" />
+                </RawThemeFrame>
+            )
+        case 'input-contract-style':
+        case 'input-placeholder-shown':
+        case 'input-focus':
+        case 'input-focus-visible':
+            return (
+                <RawThemeFrame mode="light">
+                    <RawInput />
+                </RawThemeFrame>
+            )
+        case 'input-contract-interactive':
+            return (
+                <RawThemeFrame mode="light">
+                    <RawInput contract="accepted" />
+                </RawThemeFrame>
+            )
+        case 'input-disabled':
+            return (
+                <RawThemeFrame mode="light">
+                    <RawInput disabled={true} />
+                </RawThemeFrame>
+            )
+        case 'tooltip-group-hover':
+            return <RawTooltipScenario />
+        case 'modal-closed':
+            return <RawModalScenario useDefault={true} />
+        case 'modal-live-update':
+            return <RawModalScenario initial={false} />
+        case 'modal-open':
+            return <RawModalScenario initial={true} />
+        case 'peer-checked':
+            return <RawPeerScenario />
+        case 'pseudo-before':
+        case 'pseudo-after':
+            return <RawPseudoScenario />
+        case 'child-svg':
+            return <RawChildSvgScenario />
+        case 'admin-light':
+        case 'admin-dark':
+            return <RawAdminScenario mode={mode} />
+        default:
+            throw new Error(`Unsupported raw parity scenario ${id}`)
+    }
+}

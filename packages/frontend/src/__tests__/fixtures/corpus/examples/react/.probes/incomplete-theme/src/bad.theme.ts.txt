@@ -1,0 +1,9 @@
+import { tx } from "@tailwind-x/core";
+
+export const tokens = tx.defineTokens({
+  color: { accent: tx.token() },
+});
+
+export const appTheme = tx.createTheme(tokens, (t) => ({
+  color: {},
+}));

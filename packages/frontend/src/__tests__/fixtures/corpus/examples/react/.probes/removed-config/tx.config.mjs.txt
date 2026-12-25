@@ -1,0 +1,13 @@
+// TX0001 fail-closed probe. The spec forbids removed options; the core
+// normalizer rejects them with TX0001 before any build phase runs.
+export default {
+  typegen: { classifier: "removed-option" },
+  defaultEntry: "app",
+  entries: {
+    app: {
+      css: "./src/styles.css",
+      include: ["./src/**/*.{ts,tsx}"],
+      output: "./dist/app.css",
+    },
+  },
+};

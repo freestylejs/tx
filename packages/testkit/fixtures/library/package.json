@@ -1,0 +1,8 @@
+{
+    "name": "@acme/confluence",
+    "version": "1.0.0",
+    "type": "module",
+    "dependencies": {
+        "@tailwind-x/runtime": "^1.0.0"
+    }
+}

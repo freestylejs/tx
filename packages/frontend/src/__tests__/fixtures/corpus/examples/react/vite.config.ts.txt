@@ -1,0 +1,59 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import tailwindX from '@tailwind-x/vite'
+import { defineConfig } from 'vite'
+import { createExampleConfig } from './tx.config.shared.mjs'
+
+const root = path.dirname(fileURLToPath(import.meta.url))
+const repositoryRoot = path.resolve(root, '../..')
+
+export default defineConfig(({ mode }) => {
+    if (mode !== 'playground') return {}
+
+    return {
+        root,
+        base: './',
+        plugins: tailwindX({
+            root,
+            config: createExampleConfig(),
+        }),
+        resolve: {
+            alias: [
+                {
+                    find: /^tailwind-x$/u,
+                    replacement: path.join(
+                        repositoryRoot,
+                        'packages/core/src/index.ts'
+                    ),
+                },
+                {
+                    find: /^@tailwind-x\/core\/entries\/[^/]+$/u,
+                    replacement: path.join(
+                        repositoryRoot,
+                        'packages/core/src/entries.ts'
+                    ),
+                },
+            ],
+        },
+        server: {
+            host: '127.0.0.1',
+            fs: {
+                allow: [root, repositoryRoot],
+            },
+        },
+        preview: {
+            host: '127.0.0.1',
+        },
+        build: {
+            outDir: path.join(root, 'dist/playground'),
+            emptyOutDir: true,
+            sourcemap: true,
+            rollupOptions: {
+                input: {
+                    app: path.join(root, 'index.html'),
+                    admin: path.join(root, 'admin.html'),
+                },
+            },
+        },
+    }
+})

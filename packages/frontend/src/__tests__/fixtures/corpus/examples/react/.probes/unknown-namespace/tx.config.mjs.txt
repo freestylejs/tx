@@ -1,0 +1,10 @@
+export default {
+  defaultEntry: "app",
+  entries: {
+    app: {
+      css: "./src/styles.css",
+      include: ["./src/**/*.{ts,tsx}"],
+      output: "./dist/app.css",
+    },
+  },
+};

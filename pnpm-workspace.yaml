@@ -1,0 +1,19 @@
+packages:
+    - app/*
+    - packages/*
+    - packages/testkit/edges/*
+    - examples/*
+
+onlyBuiltDependencies:
+    - esbuild
+
+# The 4.0.0 edge's plain-Vite baseline (scripts/bench): @tailwindcss/vite 4.0.0 asks for @tailwindcss/node and
+# @tailwindcss/oxide ^4.0.0, which now resolve to 4.3.x and would compile with Tailwind 4.3.x; pin both to 4.0.0.
+# Its vite peer stops at ^6; the bench runs it under the workspace's Vite 8.
+overrides:
+    '@tailwindcss/vite@4.0.0>@tailwindcss/node': 4.0.0
+    '@tailwindcss/vite@4.0.0>@tailwindcss/oxide': 4.0.0
+
+peerDependencyRules:
+    allowedVersions:
+        '@tailwindcss/vite@4.0.0>vite': '8'

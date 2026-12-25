@@ -1,0 +1,16 @@
+import { tx } from "@tailwind-x/core/entries/app";
+
+// Resolving a generated entry facade before `tx prepare` and transformation
+// must fail closed with TX1804.
+export const unused = tx.props({ display: "flex" });
+
+export default {
+  defaultEntry: "app",
+  entries: {
+    app: {
+      css: "./src/styles.css",
+      include: ["./src/**/*.{ts,tsx}"],
+      output: "./dist/app.css",
+    },
+  },
+};

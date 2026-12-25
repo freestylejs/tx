@@ -1,0 +1,827 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { launch } from './parity/browser.mjs'
+import {
+    buildParitySitesInChild,
+    parityPaths,
+    startParitySiteServer,
+    verifyEntryIsolation,
+} from './parity/sites.mjs'
+
+const evidenceDir = parityPaths.evidenceRoot
+const scenariosDir = path.join(evidenceDir, 'scenarios')
+
+const PIXEL_THRESHOLD = Object.freeze({ ratio: 0.001, mean: 0.05, max: 24 })
+const HYDRATION_PIXEL_THRESHOLD = Object.freeze({
+    ratio: 0.0002,
+    mean: 0.005,
+    max: 64,
+})
+const BOX_EPSILON = 0.01
+const EXPECTED_RATIO_EPSILON = 0.01
+const DELTA_THRESHOLD = 2
+
+function sha256(value) {
+    return `sha256:${createHash('sha256').update(value).digest('hex')}`
+}
+
+function targetSelector(id) {
+    if (!/^[a-z0-9-]+$/u.test(id)) {
+        throw new Error(`Unsafe parity target ${id}`)
+    }
+    return `[data-parity-id="${id}"]`
+}
+
+function scenarioUrl(siteServer, sites, siteName, scenario) {
+    const site = sites[siteName]
+    const fileName = scenario.hydrate
+        ? site.hydrationHtml
+        : siteName === 'raw' || siteName === 'mutation'
+          ? site.rawHtml
+          : scenario.entry === 'admin'
+            ? site.adminHtml
+            : site.appHtml
+    const url = new URL(siteServer.url(siteName, fileName))
+    url.searchParams.set('scenario', scenario.id)
+    url.searchParams.set('mode', scenario.mode)
+    if (scenario.hydrate) {
+        url.searchParams.set('hydrate', '1')
+        url.searchParams.set('manual-hydration', '1')
+    }
+    return url.href
+}
+
+/**
+ * The device pixels a box covers, as an element screenshot captures them: a
+ * fractional edge includes its whole pixel.
+ */
+function enclosingPixels(box) {
+    const x = Math.floor(box.x)
+    const y = Math.floor(box.y)
+    return {
+        x,
+        y,
+        width: Math.ceil(box.x + box.width) - x,
+        height: Math.ceil(box.y + box.height) - y,
+    }
+}
+
+async function captureState(page, scenario, includeScreenshot = true) {
+    const selector = targetSelector(scenario.target)
+    const locator = page.locator(selector)
+    if ((await locator.count()) !== 1) {
+        throw new Error(
+            `${scenario.id}: expected one ${selector}, found ${await locator.count()}`
+        )
+    }
+    const state = await locator.evaluate(
+        (element, input) => {
+            const computed = getComputedStyle(element, input.pseudo ?? null)
+            const projection = {}
+            for (const property of input.properties) {
+                projection[property] = computed
+                    .getPropertyValue(property)
+                    .trim()
+            }
+            const rect = element.getBoundingClientRect()
+            const actionTarget = input.actionTarget
+                ? document.querySelector(
+                      `[data-parity-id="${input.actionTarget}"]`
+                  )
+                : null
+            const theme = element.closest('[data-tx-mode]')
+            const override = element.closest('[data-tx-theme-override]')
+            const track = document.querySelector(
+                '[data-parity-id="progress-track"]'
+            )
+            const trackRect = track?.getBoundingClientRect()
+            return {
+                computed: projection,
+                box: {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
+                    scrollWidth: element.scrollWidth,
+                    scrollHeight: element.scrollHeight,
+                },
+                attributes: {
+                    disabled:
+                        'disabled' in element
+                            ? Boolean(element.disabled)
+                            : element.hasAttribute('disabled'),
+                    checked:
+                        actionTarget && 'checked' in actionTarget
+                            ? Boolean(actionTarget.checked)
+                            : null,
+                    dataOpen: element.hasAttribute('data-open'),
+                    dataTxMode: theme?.getAttribute('data-tx-mode') ?? null,
+                    dataTxThemeOverride:
+                        override?.getAttribute('data-tx-theme-override') ??
+                        null,
+                    ariaDisabled: element.getAttribute('aria-disabled'),
+                },
+                widthRatio:
+                    trackRect && trackRect.width > 0
+                        ? rect.width / trackRect.width
+                        : null,
+                outerHtml: element.outerHTML,
+            }
+        },
+        {
+            properties: scenario.properties ?? [],
+            pseudo: scenario.pseudo ?? null,
+            actionTarget: scenario.action?.target ?? null,
+        }
+    )
+    const screenshotLocator = page.locator(
+        targetSelector(scenario.screenshotTarget ?? scenario.target)
+    )
+    // The page is settled before capture: animations and transitions are
+    // disabled, motion is reduced, fonts are ready and two frames have passed.
+    // The target's box is therefore captured as a page region, not through
+    // Playwright's per-element actionability wait, whose scrolling and
+    // stability polling grow with CPU contention (measured at load 50: about
+    // 5 s for the element screenshot, 0.37 s for the same box as a region).
+    let screenshot = null
+    if (includeScreenshot) {
+        await screenshotLocator.evaluate((element) =>
+            element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        )
+        const rect = await screenshotLocator.boundingBox()
+        if (!rect)
+            throw new Error(`${scenario.id}: screenshot target has no box`)
+        screenshot = await page.screenshot({
+            type: 'png',
+            clip: enclosingPixels(rect),
+            timeout: 5_000,
+        })
+    }
+    return { ...state, screenshot }
+}
+
+async function performAction(page, scenario) {
+    if (!scenario.action) return async () => undefined
+    const locator = page.locator(targetSelector(scenario.action.target))
+    if ((await locator.count()) !== 1) {
+        throw new Error(
+            `${scenario.id}: action target ${scenario.action.target} is missing`
+        )
+    }
+    switch (scenario.action.kind) {
+        case 'hover':
+            await locator.hover()
+            return async () => undefined
+        case 'focus':
+            await locator.click()
+            return async () => undefined
+        case 'focus-visible': {
+            await page.evaluate(() => {
+                if (document.activeElement instanceof HTMLElement) {
+                    document.activeElement.blur()
+                }
+            })
+            let focused = false
+            for (let index = 0; index < 16; index += 1) {
+                await page.keyboard.press('Tab')
+                focused = await locator.evaluate(
+                    (element) => document.activeElement === element
+                )
+                if (focused) break
+            }
+            if (!focused) {
+                throw new Error(
+                    `${scenario.id}: keyboard focus did not reach ${scenario.action.target}`
+                )
+            }
+            return async () => undefined
+        }
+        case 'click':
+            await locator.evaluate((element) => {
+                if (!(element instanceof HTMLElement)) {
+                    throw new Error('Parity click target is not an HTMLElement')
+                }
+                element.click()
+            })
+            return async () => undefined
+        case 'check':
+            await locator.check()
+            return async () => undefined
+        case 'active': {
+            await locator.hover()
+            const box = await locator.boundingBox()
+            if (!box)
+                throw new Error(`${scenario.id}: active target has no box`)
+            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+            await page.mouse.down()
+            return async () => page.mouse.up()
+        }
+        default:
+            throw new Error(
+                `${scenario.id}: unsupported action ${scenario.action.kind}`
+            )
+    }
+}
+
+async function captureScenario(client, url, scenario, label) {
+    const page = client.page
+    page.removeAllListeners('console')
+    page.removeAllListeners('pageerror')
+    const observedErrors = []
+    page.on('console', (message) => {
+        if (message.type() === 'error') observedErrors.push(message.text())
+    })
+    page.on('pageerror', (error) =>
+        observedErrors.push(error.stack ?? error.message)
+    )
+
+    await page.setViewportSize(scenario.viewport)
+    await page.emulateMedia({
+        colorScheme: scenario.colorScheme,
+        reducedMotion: 'reduce',
+    })
+    await page.goto(url, { waitUntil: 'networkidle' })
+    if (scenario.hydrate) {
+        await page.waitForFunction(() => window.__PARITY_SSR_READY__ === true)
+    } else {
+        await page.waitForFunction(() => window.__PARITY_READY__ === true)
+    }
+    await page.addStyleTag({
+        content:
+            '*,*::before,*::after{animation:none!important;transition:none!important}',
+    })
+    await page.mouse.move(1, 1)
+    await client.settle()
+
+    let hydrationBefore = null
+    if (scenario.hydrate) {
+        hydrationBefore = await captureState(page, scenario, true)
+        await page.evaluate(() => {
+            const start = window.__START_HYDRATION__
+            if (typeof start !== 'function') {
+                throw new Error('Manual hydration starter is unavailable')
+            }
+            start()
+        })
+        await page.waitForFunction(() => window.__PARITY_READY__ === true)
+        await client.settle()
+    }
+
+    const baseline = scenario.expected?.changed
+        ? await captureState(page, scenario, true)
+        : null
+    const cleanup = await performAction(page, scenario)
+    await client.settle()
+    const current = await captureState(page, scenario, true)
+    await cleanup()
+
+    const runtimeErrors = await page.evaluate(
+        () => window.__PARITY_ERRORS__ ?? []
+    )
+    const hydration = scenario.hydrate
+        ? await page.evaluate(() => ({
+              rawBeforeHtml: window.__PARITY_RAW_BEFORE_HTML__ ?? null,
+              canonicalBeforeHtml:
+                  window.__PARITY_CANONICAL_BEFORE_HTML__ ?? null,
+              rawAfterHtml: window.__PARITY_RAW_AFTER_HTML__ ?? null,
+              canonicalAfterHtml:
+                  window.__PARITY_CANONICAL_AFTER_HTML__ ?? null,
+          }))
+        : null
+    const errors = [...observedErrors, ...runtimeErrors]
+    return {
+        label,
+        url,
+        baseline,
+        current,
+        errors,
+        hydration,
+        hydrationBefore,
+    }
+}
+
+function compareComputed(left, right) {
+    const keys = new Set([
+        ...Object.keys(left?.computed ?? {}),
+        ...Object.keys(right?.computed ?? {}),
+    ])
+    const mismatches = []
+    for (const property of [...keys].sort()) {
+        const leftValue = left?.computed?.[property] ?? null
+        const rightValue = right?.computed?.[property] ?? null
+        if (leftValue !== rightValue) {
+            mismatches.push({ property, left: leftValue, right: rightValue })
+        }
+    }
+    return { equal: mismatches.length === 0, mismatches }
+}
+
+function compareBoxes(left, right) {
+    const mismatches = []
+    for (const key of [
+        'x',
+        'y',
+        'width',
+        'height',
+        'scrollWidth',
+        'scrollHeight',
+    ]) {
+        const leftValue = left?.box?.[key] ?? null
+        const rightValue = right?.box?.[key] ?? null
+        const equal =
+            typeof leftValue === 'number' && typeof rightValue === 'number'
+                ? Math.abs(leftValue - rightValue) <= BOX_EPSILON
+                : leftValue === rightValue
+        if (!equal) mismatches.push({ key, left: leftValue, right: rightValue })
+    }
+    return { equal: mismatches.length === 0, mismatches }
+}
+
+function changedFromBaseline(capture) {
+    if (!capture.baseline) return false
+    return (
+        JSON.stringify(capture.baseline.computed) !==
+            JSON.stringify(capture.current.computed) ||
+        JSON.stringify(capture.baseline.box) !==
+            JSON.stringify(capture.current.box) ||
+        JSON.stringify(capture.baseline.attributes) !==
+            JSON.stringify(capture.current.attributes) ||
+        capture.baseline.widthRatio !== capture.current.widthRatio ||
+        sha256(capture.baseline.screenshot ?? Buffer.alloc(0)) !==
+            sha256(capture.current.screenshot ?? Buffer.alloc(0))
+    )
+}
+
+function validateExpected(scenario, capture) {
+    const failures = []
+    const expected = scenario.expected ?? {}
+    if (expected.flexDirection !== undefined) {
+        const actual = capture.current.computed['flex-direction']
+        if (actual !== expected.flexDirection) {
+            failures.push(
+                `flex-direction expected ${expected.flexDirection}, got ${actual}`
+            )
+        }
+    }
+    if (expected.paddingTop !== undefined) {
+        const actual = capture.current.computed['padding-top']
+        if (actual !== expected.paddingTop) {
+            failures.push(
+                `padding-top expected ${expected.paddingTop}, got ${actual}`
+            )
+        }
+    }
+    if (expected.widthRatio !== undefined) {
+        const actual = capture.current.widthRatio
+        if (
+            typeof actual !== 'number' ||
+            Math.abs(actual - expected.widthRatio) > EXPECTED_RATIO_EPSILON
+        ) {
+            failures.push(
+                `width ratio expected ${expected.widthRatio}, got ${actual}`
+            )
+        }
+    }
+    if (expected.disabled !== undefined) {
+        const actual = capture.current.attributes.disabled
+        if (actual !== expected.disabled) {
+            failures.push(
+                `disabled expected ${expected.disabled}, got ${actual}`
+            )
+        }
+    }
+    if (expected.checked !== undefined) {
+        const actual = capture.current.attributes.checked
+        if (actual !== expected.checked) {
+            failures.push(`checked expected ${expected.checked}, got ${actual}`)
+        }
+    }
+    if (expected.dataOpen !== undefined) {
+        const actual = capture.current.attributes.dataOpen
+        if (actual !== expected.dataOpen) {
+            failures.push(
+                `data-open expected ${expected.dataOpen}, got ${actual}`
+            )
+        }
+    }
+    if (expected.changed === true && !changedFromBaseline(capture)) {
+        failures.push(
+            'expected runtime/interaction mutation produced no observable delta'
+        )
+    }
+    if (capture.errors.length > 0) {
+        failures.push(`browser errors: ${capture.errors.join(' | ')}`)
+    }
+    if (scenario.hydrate) {
+        if (
+            !capture.hydration?.rawBeforeHtml ||
+            !capture.hydration?.rawAfterHtml ||
+            !capture.hydration?.canonicalBeforeHtml ||
+            !capture.hydration?.canonicalAfterHtml
+        ) {
+            failures.push(
+                'hydration raw/canonical before/after HTML evidence is missing'
+            )
+        } else if (
+            capture.hydration.canonicalBeforeHtml !==
+            capture.hydration.canonicalAfterHtml
+        ) {
+            failures.push('hydration changed the server-rendered root HTML')
+        }
+    }
+    return failures
+}
+
+async function pixelDiff(page, left, right, threshold = PIXEL_THRESHOLD) {
+    if (!left || !right) {
+        return { passed: false, reason: 'missing screenshot' }
+    }
+    return page.evaluate(
+        async ({ leftPng, rightPng, threshold, deltaThreshold }) => {
+            const decode = (data) =>
+                new Promise((resolve, reject) => {
+                    const image = new Image()
+                    image.onload = () => resolve(image)
+                    image.onerror = reject
+                    image.src = `data:image/png;base64,${data}`
+                })
+            const [leftImage, rightImage] = await Promise.all([
+                decode(leftPng),
+                decode(rightPng),
+            ])
+            const width = Math.max(leftImage.width, rightImage.width)
+            const height = Math.max(leftImage.height, rightImage.height)
+            const draw = (image) => {
+                const canvas = document.createElement('canvas')
+                canvas.width = width
+                canvas.height = height
+                const context = canvas.getContext('2d')
+                context.drawImage(image, 0, 0)
+                return {
+                    canvas,
+                    context,
+                    data: context.getImageData(0, 0, width, height).data,
+                }
+            }
+            const leftDrawn = draw(leftImage)
+            const rightDrawn = draw(rightImage)
+            let sum = 0
+            let max = 0
+            let diffPixels = 0
+            const diffCanvas = document.createElement('canvas')
+            diffCanvas.width = width
+            diffCanvas.height = height
+            const diffContext = diffCanvas.getContext('2d')
+            const diffImage = diffContext.createImageData(width, height)
+            for (let index = 0; index < leftDrawn.data.length; index += 4) {
+                let pixelMax = 0
+                for (let channel = 0; channel < 3; channel += 1) {
+                    const delta = Math.abs(
+                        leftDrawn.data[index + channel] -
+                            rightDrawn.data[index + channel]
+                    )
+                    sum += delta
+                    pixelMax = Math.max(pixelMax, delta)
+                    max = Math.max(max, delta)
+                }
+                if (pixelMax > deltaThreshold) diffPixels += 1
+                diffImage.data[index] = pixelMax > deltaThreshold ? 225 : 238
+                diffImage.data[index + 1] = pixelMax > deltaThreshold ? 29 : 240
+                diffImage.data[index + 2] = pixelMax > deltaThreshold ? 72 : 244
+                diffImage.data[index + 3] = 255
+            }
+            diffContext.putImageData(diffImage, 0, 0)
+            const ratio = diffPixels / (width * height)
+            const mean = sum / (width * height * 3)
+            const sizeMismatch =
+                leftImage.width !== rightImage.width ||
+                leftImage.height !== rightImage.height
+            return {
+                width,
+                height,
+                mean,
+                max,
+                diffPixels,
+                ratio,
+                sizeMismatch,
+                passed:
+                    !sizeMismatch &&
+                    ratio <= threshold.ratio &&
+                    mean <= threshold.mean &&
+                    max <= threshold.max,
+                diffDataUrl: diffCanvas.toDataURL('image/png'),
+            }
+        },
+        {
+            leftPng: left.toString('base64'),
+            rightPng: right.toString('base64'),
+            threshold,
+            deltaThreshold: DELTA_THRESHOLD,
+        }
+    )
+}
+
+function writePng(directory, name, value) {
+    if (value) writeFileSync(path.join(directory, name), value)
+}
+
+function comparisonStatus(computed, boxes, pixel) {
+    return computed.equal && boxes.equal && pixel.passed
+}
+
+async function evaluateScenario(diffPage, scenario, raw, prod, dev) {
+    const computedProdRaw = compareComputed(prod.current, raw.current)
+    const computedDevProd = compareComputed(dev.current, prod.current)
+    const boxesProdRaw = compareBoxes(prod.current, raw.current)
+    const boxesDevProd = compareBoxes(dev.current, prod.current)
+    const pixelProdRaw = await pixelDiff(
+        diffPage,
+        prod.current.screenshot,
+        raw.current.screenshot
+    )
+    const pixelDevProd = await pixelDiff(
+        diffPage,
+        dev.current.screenshot,
+        prod.current.screenshot
+    )
+    const expected = {
+        raw: validateExpected(scenario, raw),
+        prod: validateExpected(scenario, prod),
+        dev: validateExpected(scenario, dev),
+    }
+    const hydrationState = Object.fromEntries(
+        Object.entries({ raw, prod, dev }).map(([label, capture]) => {
+            if (!scenario.hydrate) {
+                return [
+                    label,
+                    { passed: true, skipped: 'not a hydration scenario' },
+                ]
+            }
+            const computed = compareComputed(
+                capture.hydrationBefore,
+                capture.current
+            )
+            const structural = compareBoxes(
+                capture.hydrationBefore,
+                capture.current
+            )
+            const dom = {
+                rawBeforePresent:
+                    typeof capture.hydration?.rawBeforeHtml === 'string' &&
+                    capture.hydration.rawBeforeHtml.length > 0,
+                rawAfterPresent:
+                    typeof capture.hydration?.rawAfterHtml === 'string' &&
+                    capture.hydration.rawAfterHtml.length > 0,
+                canonicalBeforePresent:
+                    typeof capture.hydration?.canonicalBeforeHtml ===
+                        'string' &&
+                    capture.hydration.canonicalBeforeHtml.length > 0,
+                canonicalAfterPresent:
+                    typeof capture.hydration?.canonicalAfterHtml === 'string' &&
+                    capture.hydration.canonicalAfterHtml.length > 0,
+                canonicalEqual:
+                    capture.hydration?.canonicalBeforeHtml ===
+                    capture.hydration?.canonicalAfterHtml,
+            }
+            return [
+                label,
+                {
+                    passed:
+                        computed.equal &&
+                        structural.equal &&
+                        Object.values(dom).every(Boolean) &&
+                        capture.errors.length === 0,
+                    computed,
+                    structural,
+                    dom,
+                },
+            ]
+        })
+    )
+    const hydrationPixel = Object.fromEntries(
+        await Promise.all(
+            Object.entries({ raw, prod, dev }).map(async ([label, capture]) => [
+                label,
+                scenario.hydrate
+                    ? await pixelDiff(
+                          diffPage,
+                          capture.hydrationBefore.screenshot,
+                          capture.current.screenshot,
+                          HYDRATION_PIXEL_THRESHOLD
+                      )
+                    : { passed: true, skipped: 'not a hydration scenario' },
+            ])
+        )
+    )
+    const hydrationPass =
+        Object.values(hydrationState).every((result) => result.passed) &&
+        Object.values(hydrationPixel).every((result) => result.passed)
+    const passed =
+        comparisonStatus(computedProdRaw, boxesProdRaw, pixelProdRaw) &&
+        comparisonStatus(computedDevProd, boxesDevProd, pixelDevProd) &&
+        Object.values(expected).every((failures) => failures.length === 0) &&
+        hydrationPass
+    return {
+        passed,
+        computed: { prodVsRaw: computedProdRaw, devVsProd: computedDevProd },
+        structural: { prodVsRaw: boxesProdRaw, devVsProd: boxesDevProd },
+        pixel: { prodVsRaw: pixelProdRaw, devVsProd: pixelDevProd },
+        expected,
+        hydrationPass,
+        hydrationState,
+        hydrationPixel,
+    }
+}
+
+function writeFailureDiagnostics(scenario, captures, result) {
+    const directory = path.join(scenariosDir, scenario.id)
+    mkdirSync(directory, { recursive: true })
+    for (const [label, capture] of Object.entries(captures)) {
+        writePng(directory, `${label}.png`, capture.current.screenshot)
+    }
+    for (const [pair, pixel] of Object.entries(result.pixel)) {
+        if (pixel.diffDataUrl) {
+            const name = pair === 'prodVsRaw' ? 'diff.png' : 'diff-dev-prod.png'
+            writePng(
+                directory,
+                name,
+                Buffer.from(pixel.diffDataUrl.split(',')[1], 'base64')
+            )
+        }
+    }
+    for (const [label, pixel] of Object.entries(result.hydrationPixel)) {
+        if (pixel.diffDataUrl) {
+            writePng(
+                directory,
+                `diff-hydration-${label}.png`,
+                Buffer.from(pixel.diffDataUrl.split(',')[1], 'base64')
+            )
+        }
+    }
+}
+
+async function runScenarioMatrix(
+    client,
+    diffPage,
+    siteServer,
+    sites,
+    scenarios
+) {
+    const rows = []
+    for (const scenario of scenarios) {
+        const raw = await captureScenario(
+            client,
+            scenarioUrl(siteServer, sites, 'raw', scenario),
+            scenario,
+            'raw'
+        )
+        const prod = await captureScenario(
+            client,
+            scenarioUrl(siteServer, sites, 'prod', scenario),
+            scenario,
+            'prod'
+        )
+        const dev = await captureScenario(
+            client,
+            scenarioUrl(siteServer, sites, 'dev', scenario),
+            scenario,
+            'dev'
+        )
+        const result = await evaluateScenario(
+            diffPage,
+            scenario,
+            raw,
+            prod,
+            dev
+        )
+        if (result.passed) {
+            console.log(`PASS ${scenario.id}`)
+        } else {
+            writeFailureDiagnostics(scenario, { raw, prod, dev }, result)
+            const failedLayers = [
+                ...Object.entries(result.expected)
+                    .filter(([, failures]) => failures.length > 0)
+                    .map(([label]) => `${label} expectation`),
+                ...Object.entries(result.computed)
+                    .filter(([, comparison]) => !comparison.equal)
+                    .map(([label]) => `${label} computed style`),
+                ...Object.entries(result.structural)
+                    .filter(([, comparison]) => !comparison.equal)
+                    .map(([label]) => `${label} boxes`),
+                ...Object.entries(result.pixel)
+                    .filter(([, comparison]) => !comparison.passed)
+                    .map(([label]) => `${label} pixels`),
+                ...(result.hydrationPass ? [] : ['hydration']),
+            ]
+            console.error(`FAIL ${scenario.id}: ${failedLayers.join(', ')}`)
+        }
+        rows.push({ id: scenario.id, passed: result.passed })
+    }
+    return rows
+}
+
+async function runMutationProof(client, diffPage, siteServer, sites, scenario) {
+    const prod = await captureScenario(
+        client,
+        scenarioUrl(siteServer, sites, 'prod', scenario),
+        scenario,
+        'prod'
+    )
+    const mutation = await captureScenario(
+        client,
+        scenarioUrl(siteServer, sites, 'mutation', scenario),
+        scenario,
+        'mutation'
+    )
+    const computed = compareComputed(prod.current, mutation.current)
+    const boxes = compareBoxes(prod.current, mutation.current)
+    const pixel = await pixelDiff(
+        diffPage,
+        prod.current.screenshot,
+        mutation.current.screenshot
+    )
+    if (pixel.diffDataUrl) delete pixel.diffDataUrl
+    const detected = !computed.equal || !boxes.equal || !pixel.passed
+    const result = { detected, computed, structural: boxes, pixel }
+    return result
+}
+
+async function main() {
+    rmSync(evidenceDir, { recursive: true, force: true })
+
+    const built = await buildParitySitesInChild()
+    const entryIsolation = verifyEntryIsolation(built.sites)
+    if (entryIsolation.status !== 'PASS') {
+        throw new Error(
+            `parity entry isolation failed: ${JSON.stringify(entryIsolation.rows.filter((row) => row.status !== 'PASS'))}`
+        )
+    }
+    // The parity gate always runs the complete scenario catalogue.
+    const scenarioIds = built.scenarios.map((scenario) => scenario.id)
+    if (
+        scenarioIds.length === 0 ||
+        new Set(scenarioIds).size !== scenarioIds.length
+    ) {
+        throw new Error(
+            `parity scenario catalogue must be nonempty and unique: ${scenarioIds.join(', ')}`
+        )
+    }
+    const { sites } = built
+    const siteServer = await startParitySiteServer(sites)
+    let client
+    let diffPage
+    try {
+        client = await launch()
+        diffPage = await client.context.newPage()
+        await diffPage.setContent('<!doctype html><body></body>')
+        const rows = await runScenarioMatrix(
+            client,
+            diffPage,
+            siteServer,
+            sites,
+            built.scenarios
+        )
+        const mutationScenario = built.scenarios.find(
+            (scenario) => scenario.id === 'theme-light'
+        )
+        if (!mutationScenario)
+            throw new Error('theme-light mutation scenario missing')
+        const mutationResult = await runMutationProof(
+            client,
+            diffPage,
+            siteServer,
+            sites,
+            mutationScenario
+        )
+        if (!mutationResult.detected) {
+            throw new Error('isolated raw-theme mutation escaped parity checks')
+        }
+        const executedIds = rows.map((row) => row.id).sort()
+        if (
+            JSON.stringify(executedIds) !==
+            JSON.stringify([...scenarioIds].sort())
+        ) {
+            throw new Error(
+                `parity run did not execute the complete catalogue: ran ${executedIds.length} of ${scenarioIds.length}`
+            )
+        }
+        const failures = rows.filter((row) => !row.passed)
+        if (failures.length > 0) {
+            throw new Error(
+                `production React parity failed: ${failures.map((row) => row.id).join(', ')}`
+            )
+        }
+        console.log(`PARITY PASS (${rows.length}/${rows.length})`)
+    } finally {
+        await diffPage?.close().catch(() => undefined)
+        await client?.close().catch(() => undefined)
+        await siteServer.close().catch(() => undefined)
+    }
+}
+
+main().catch((error) => {
+    console.error(error.stack ?? error.message)
+    process.exitCode = 1
+})

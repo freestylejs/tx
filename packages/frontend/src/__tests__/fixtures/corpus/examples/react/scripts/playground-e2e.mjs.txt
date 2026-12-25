@@ -1,0 +1,756 @@
+#!/usr/bin/env node
+
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build, createServer as createViteServer, preview } from 'vite'
+import { launch } from './parity/browser.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const configFile = path.join(root, 'vite.config.ts')
+const liveReloadSource = path.join(
+    root,
+    'src',
+    'app',
+    'playground',
+    'live-reload.style.ts'
+)
+const firstPaintDir = path.join(root, '.validation', 'first-paint')
+const EXPECTED_SCENARIO_COUNT = 52
+const EXPECTED_ENTRY_COUNTS = Object.freeze({ app: 50, admin: 2 })
+const WIDTH_RATIO_EPSILON = 0.01
+const HTTP_OK = 200
+const FLEX_DISPLAY_MARKER = "    display: 'flex', // @playground-hmr-display"
+const GRID_DISPLAY_MARKER = "    display: 'grid', // @playground-hmr-display"
+const FLEX_MODE_MARKER =
+    "export const liveReloadMode = 'flex' // @playground-hmr-mode"
+const GRID_MODE_MARKER =
+    "export const liveReloadMode = 'grid' // @playground-hmr-mode"
+
+function serverUrl(server) {
+    const address = server.httpServer?.address()
+    if (!address || typeof address === 'string') {
+        throw new Error('Playground Vite server did not expose a TCP address')
+    }
+    return `http://127.0.0.1:${address.port}`
+}
+
+async function startLiveServer() {
+    const server = await createViteServer({
+        root,
+        configFile,
+        mode: 'playground',
+        logLevel: 'warn',
+        server: {
+            host: '127.0.0.1',
+            port: 0,
+            strictPort: true,
+        },
+    })
+    await server.listen()
+    return {
+        kind: 'live',
+        server,
+        url: serverUrl(server),
+        close: () => server.close(),
+    }
+}
+
+async function settle(page) {
+    await page.evaluate(async () => {
+        await document.fonts.ready
+        await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve))
+        )
+    })
+}
+
+function observeErrors(page) {
+    const errors = []
+    const onConsole = (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+    }
+    const onPageError = (error) => {
+        errors.push(error.stack ?? error.message)
+    }
+    page.on('console', onConsole)
+    page.on('pageerror', onPageError)
+    return {
+        errors,
+        dispose() {
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        },
+    }
+}
+
+async function waitForPlayground(page, scenarioId = null) {
+    await page.waitForFunction(
+        ({ scenarioId }) => {
+            const root = document.querySelector(
+                '[data-testid="playground-root"]'
+            )
+            return (
+                root?.getAttribute('data-playground-ready') === 'true' &&
+                (scenarioId === null ||
+                    root.getAttribute('data-scenario-id') === scenarioId)
+            )
+        },
+        { scenarioId },
+        { timeout: 45_000 }
+    )
+    await settle(page)
+}
+
+async function loadCatalog(page, baseUrl) {
+    const observation = observeErrors(page)
+    try {
+        const response = await page.goto(baseUrl, {
+            waitUntil: 'domcontentloaded',
+        })
+        assert.equal(
+            response?.status(),
+            HTTP_OK,
+            'Playground root must return 200'
+        )
+        await waitForPlayground(page)
+        const catalog = await page.evaluate(
+            () => window.txPlaygroundCatalog ?? null
+        )
+        assert.ok(Array.isArray(catalog), 'Playground catalogue is unavailable')
+        assert.equal(
+            catalog.length,
+            EXPECTED_SCENARIO_COUNT,
+            'Playground catalogue count drifted'
+        )
+        const ids = catalog.map((scenario) => scenario.id)
+        assert.equal(
+            new Set(ids).size,
+            ids.length,
+            'Scenario IDs are not unique'
+        )
+        const counts = Object.fromEntries(
+            ['app', 'admin'].map((entry) => [
+                entry,
+                catalog.filter((scenario) => scenario.entry === entry).length,
+            ])
+        )
+        assert.deepEqual(counts, EXPECTED_ENTRY_COUNTS)
+        assert.deepEqual(observation.errors, [])
+        return catalog
+    } finally {
+        observation.dispose()
+    }
+}
+
+function targetSelector(id) {
+    assert.match(id, /^[a-z0-9-]+$/u, `Unsafe Scenario target ${id}`)
+    return `[data-parity-id="${id}"]`
+}
+
+async function captureState(page, scenario) {
+    const selector = targetSelector(scenario.target)
+    const locator = page.locator(selector)
+    assert.equal(
+        await locator.count(),
+        1,
+        `${scenario.id}: expected exactly one ${selector}`
+    )
+    return locator.evaluate(
+        (element, input) => {
+            const computed = getComputedStyle(element, input.pseudo ?? null)
+            const projection = {}
+            for (const property of input.properties ?? []) {
+                projection[property] = computed
+                    .getPropertyValue(property)
+                    .trim()
+            }
+            const rect = element.getBoundingClientRect()
+            const actionTarget = input.actionTarget
+                ? document.querySelector(
+                      `[data-parity-id="${input.actionTarget}"]`
+                  )
+                : null
+            const track = document.querySelector(
+                '[data-parity-id="progress-track"]'
+            )
+            const trackRect = track?.getBoundingClientRect()
+            const theme = element.closest('[data-tx-mode]')
+            return {
+                computed: projection,
+                box: {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
+                    scrollWidth: element.scrollWidth,
+                    scrollHeight: element.scrollHeight,
+                },
+                attributes: {
+                    disabled:
+                        'disabled' in element
+                            ? Boolean(element.disabled)
+                            : element.hasAttribute('disabled'),
+                    checked:
+                        actionTarget && 'checked' in actionTarget
+                            ? Boolean(actionTarget.checked)
+                            : null,
+                    dataOpen: element.hasAttribute('data-open'),
+                    dataTxMode: theme?.getAttribute('data-tx-mode') ?? null,
+                },
+                widthRatio:
+                    trackRect && trackRect.width > 0
+                        ? rect.width / trackRect.width
+                        : null,
+                outerHtml: element.outerHTML,
+            }
+        },
+        {
+            properties: scenario.properties ?? [],
+            pseudo: scenario.pseudo ?? null,
+            actionTarget: scenario.action?.target ?? null,
+        }
+    )
+}
+
+async function performAction(page, scenario) {
+    if (!scenario.action) return async () => undefined
+    const locator = page.locator(targetSelector(scenario.action.target))
+    assert.equal(
+        await locator.count(),
+        1,
+        `${scenario.id}: action target is missing`
+    )
+    switch (scenario.action.kind) {
+        case 'hover':
+            await locator.hover()
+            return async () => page.mouse.move(1, 1)
+        case 'focus':
+            await locator.click()
+            return async () => locator.blur()
+        case 'focus-visible': {
+            await page.evaluate(() => {
+                if (document.activeElement instanceof HTMLElement) {
+                    document.activeElement.blur()
+                }
+            })
+            let focused = false
+            for (let index = 0; index < 24; index += 1) {
+                await page.keyboard.press('Tab')
+                focused = await locator.evaluate(
+                    (element) => document.activeElement === element
+                )
+                if (focused) break
+            }
+            assert.equal(
+                focused,
+                true,
+                `${scenario.id}: keyboard focus did not reach action target`
+            )
+            return async () => locator.blur()
+        }
+        case 'click':
+            await locator.evaluate((element) => {
+                if (!(element instanceof HTMLElement)) {
+                    throw new Error(
+                        'Scenario click target is not an HTMLElement'
+                    )
+                }
+                element.click()
+            })
+            return async () => undefined
+        case 'check':
+            await locator.check()
+            return async () => undefined
+        case 'active': {
+            await locator.hover()
+            const box = await locator.boundingBox()
+            assert.ok(box, `${scenario.id}: active target has no box`)
+            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+            await page.mouse.down()
+            return async () => page.mouse.up()
+        }
+        default:
+            throw new Error(
+                `${scenario.id}: unsupported action ${scenario.action.kind}`
+            )
+    }
+}
+
+function stateChanged(before, after) {
+    return JSON.stringify(before) !== JSON.stringify(after)
+}
+
+async function runWithCleanup(operation, cleanups) {
+    let value
+    let primaryError
+    try {
+        value = await operation()
+    } catch (error) {
+        primaryError = error
+    }
+
+    const cleanupErrors = []
+    for (const cleanup of cleanups) {
+        if (typeof cleanup.run !== 'function') continue
+        try {
+            await cleanup.run()
+        } catch (error) {
+            cleanupErrors.push(
+                new Error(`${cleanup.label} failed`, {
+                    cause: error,
+                })
+            )
+        }
+    }
+
+    if (primaryError !== undefined && cleanupErrors.length === 0) {
+        throw primaryError
+    }
+    const failures = [primaryError, ...cleanupErrors].filter(Boolean)
+    if (failures.length > 0) {
+        throw new AggregateError(failures, 'Operation or cleanup failed')
+    }
+    return value
+}
+
+function validateExpected(scenario, before, after) {
+    const expected = scenario.expected ?? {}
+    if (expected.flexDirection !== undefined) {
+        assert.equal(
+            after.computed['flex-direction'],
+            expected.flexDirection,
+            `${scenario.id}: flex-direction mismatch`
+        )
+    }
+    if (expected.paddingTop !== undefined) {
+        assert.equal(
+            after.computed['padding-top'],
+            expected.paddingTop,
+            `${scenario.id}: padding-top mismatch`
+        )
+    }
+    if (expected.widthRatio !== undefined) {
+        assert.equal(
+            typeof after.widthRatio,
+            'number',
+            `${scenario.id}: width ratio is unavailable`
+        )
+        assert.ok(
+            Math.abs(after.widthRatio - expected.widthRatio) <=
+                WIDTH_RATIO_EPSILON,
+            `${scenario.id}: expected width ratio ${expected.widthRatio}, got ${after.widthRatio}`
+        )
+    }
+    if (expected.disabled !== undefined) {
+        assert.equal(
+            after.attributes.disabled,
+            expected.disabled,
+            `${scenario.id}: disabled state mismatch`
+        )
+    }
+    if (expected.checked !== undefined) {
+        assert.equal(
+            after.attributes.checked,
+            expected.checked,
+            `${scenario.id}: checked state mismatch`
+        )
+    }
+    if (expected.dataOpen !== undefined) {
+        assert.equal(
+            after.attributes.dataOpen,
+            expected.dataOpen,
+            `${scenario.id}: data-open state mismatch`
+        )
+    }
+    if (expected.changed === true) {
+        assert.equal(
+            stateChanged(before, after),
+            true,
+            `${scenario.id}: expected action produced no observable change`
+        )
+    }
+}
+
+function scenarioUrl(baseUrl, scenario) {
+    const url = new URL(
+        scenario.entry === 'admin' ? '/admin.html' : '/',
+        baseUrl
+    )
+    url.searchParams.set('scenario', scenario.id)
+    url.searchParams.set('mode', scenario.mode)
+    return url.href
+}
+
+async function runScenario(page, baseUrl, scenario, mode) {
+    await page.setViewportSize(scenario.viewport)
+    await page.emulateMedia({
+        colorScheme: scenario.colorScheme,
+        reducedMotion: 'reduce',
+    })
+    const observation = observeErrors(page)
+    const url = scenarioUrl(baseUrl, scenario)
+    let cleanup = async () => undefined
+    return runWithCleanup(async () => {
+        const response = await page.goto(url, {
+            waitUntil: 'domcontentloaded',
+        })
+        assert.equal(response?.status(), HTTP_OK, `${scenario.id}: HTTP status`)
+        await waitForPlayground(page, scenario.id)
+        const rootState = await page
+            .locator('[data-testid="playground-root"]')
+            .evaluate((element) => ({
+                entry: element.getAttribute('data-entry'),
+                scenario: element.getAttribute('data-scenario-id'),
+            }))
+        assert.deepEqual(rootState, {
+            entry: scenario.entry,
+            scenario: scenario.id,
+        })
+
+        const before = await captureState(page, scenario)
+        cleanup = await performAction(page, scenario)
+        await settle(page)
+        const after = await captureState(page, scenario)
+        validateExpected(scenario, before, after)
+
+        assert.equal(
+            await page.locator('vite-error-overlay').count(),
+            0,
+            `${scenario.id}: Vite error overlay is present`
+        )
+        assert.equal(
+            page.url(),
+            url,
+            `${scenario.id}: action unexpectedly navigated the page`
+        )
+        assert.deepEqual(
+            observation.errors,
+            [],
+            `${scenario.id}: browser errors in ${mode} mode`
+        )
+    }, [
+        {
+            label: `${scenario.id} action cleanup`,
+            run: () => cleanup(),
+        },
+        {
+            label: `${scenario.id} browser-error observer cleanup`,
+            run: () => observation.dispose(),
+        },
+    ])
+}
+
+async function runMatrixAgainstHost(page, host, mode) {
+    const catalog = await loadCatalog(page, host.url)
+    const failures = []
+    for (const scenario of catalog) {
+        try {
+            await runScenario(page, host.url, scenario, mode)
+            process.stdout.write(`PASS ${mode} ${scenario.id}\n`)
+        } catch (error) {
+            failures.push(
+                `${scenario.id}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`
+            )
+            process.stderr.write(`FAIL ${mode} ${scenario.id}\n`)
+        }
+    }
+    if (failures.length > 0) {
+        throw new Error(
+            `${mode} Scenario matrix failed ${failures.length}/${catalog.length}:\n${failures.join('\n')}`
+        )
+    }
+    process.stdout.write(
+        `PLAYGROUND ${mode.toUpperCase()} MATRIX PASS (${catalog.length}/${catalog.length})\n`
+    )
+}
+
+function replaceExactly(source, current, replacement, label) {
+    const matches = source.split(current).length - 1
+    assert.equal(
+        matches,
+        1,
+        `${label}: expected one mutation marker, got ${matches}`
+    )
+    return source.replace(current, replacement)
+}
+
+async function waitForLiveReloadState(page, expected) {
+    await page.waitForFunction(
+        ({ mode, count, display }) => {
+            const probe = document.querySelector(
+                '[data-testid="live-reload-probe"]'
+            )
+            return (
+                probe?.getAttribute('data-live-mode') === mode &&
+                probe.getAttribute('data-live-update-count') ===
+                    String(count) &&
+                getComputedStyle(probe).display === display
+            )
+        },
+        expected,
+        { timeout: 45_000 }
+    )
+    await settle(page)
+}
+
+async function runHmrProofAgainstHost(host, page) {
+    const original = readFileSync(liveReloadSource, 'utf8')
+    const originalBytes = Buffer.from(original)
+    const gridSource = replaceExactly(
+        replaceExactly(
+            original,
+            FLEX_DISPLAY_MARKER,
+            GRID_DISPLAY_MARKER,
+            'display marker'
+        ),
+        FLEX_MODE_MARKER,
+        GRID_MODE_MARKER,
+        'mode marker'
+    )
+
+    let observation
+    let originalWritten = false
+    let primaryError
+    let restorationError
+    let navigationCount = 0
+    const countNavigation = (frame) => {
+        if (frame === page.mainFrame()) navigationCount += 1
+    }
+
+    try {
+        await page.addInitScript(() => {
+            window.__TX_PLAYGROUND_VITE_MESSAGES__ = []
+            const NativeWebSocket = window.WebSocket
+            class CapturingWebSocket extends NativeWebSocket {
+                constructor(url, protocols) {
+                    super(url, protocols)
+                    this.addEventListener('message', (event) => {
+                        try {
+                            window.__TX_PLAYGROUND_VITE_MESSAGES__.push(
+                                JSON.parse(String(event.data))
+                            )
+                        } catch {
+                            // Ignore non-JSON transport frames.
+                        }
+                    })
+                }
+            }
+            window.WebSocket = CapturingWebSocket
+        })
+
+        page.on('framenavigated', countNavigation)
+        observation = observeErrors(page)
+        const response = await page.goto(host.url, {
+            waitUntil: 'domcontentloaded',
+        })
+        assert.equal(response?.status(), HTTP_OK)
+        await waitForPlayground(page)
+        await waitForLiveReloadState(page, {
+            mode: 'flex',
+            count: 0,
+            display: 'flex',
+        })
+
+        const root = page.locator('[data-testid="playground-root"]')
+        const counter = page.locator('[data-testid="state-counter"]')
+        const pageInstance = await root.getAttribute('data-page-instance')
+        assert.ok(pageInstance, 'Playground page identity is missing')
+        await counter.click()
+        await page.waitForFunction(
+            () =>
+                document
+                    .querySelector('[data-testid="state-counter"]')
+                    ?.textContent?.includes('1') === true
+        )
+        const navigationBaseline = navigationCount
+        const viteMessagesBeforeMutation = await page.evaluate(() => [
+            ...(window.__TX_PLAYGROUND_VITE_MESSAGES__ ?? []),
+        ])
+
+        originalWritten = true
+        writeFileSync(liveReloadSource, gridSource)
+        await waitForLiveReloadState(page, {
+            mode: 'grid',
+            count: 1,
+            display: 'grid',
+        })
+
+        assert.equal(
+            await root.getAttribute('data-page-instance'),
+            pageInstance,
+            'TX HMR replaced the page instance'
+        )
+        assert.equal(
+            (await counter.textContent())?.includes('1'),
+            true,
+            'TX HMR reset React state'
+        )
+        assert.equal(
+            navigationCount,
+            navigationBaseline,
+            'TX HMR navigated or reloaded the page'
+        )
+        assert.equal(await page.locator('vite-error-overlay').count(), 0)
+        assert.deepEqual(observation.errors, [])
+        const viteMessagesAfterMutation = await page.evaluate(() => [
+            ...(window.__TX_PLAYGROUND_VITE_MESSAGES__ ?? []),
+        ])
+        const mutationViteMessages = viteMessagesAfterMutation.slice(
+            viteMessagesBeforeMutation.length
+        )
+        const fullReload = mutationViteMessages.some(
+            (message) =>
+                typeof message === 'object' &&
+                message !== null &&
+                message.type === 'full-reload'
+        )
+        const moduleUpdate = mutationViteMessages.some(
+            (message) =>
+                typeof message === 'object' &&
+                message !== null &&
+                message.type === 'update' &&
+                Array.isArray(message.updates) &&
+                message.updates.some(
+                    (update) =>
+                        typeof update === 'object' &&
+                        update !== null &&
+                        (update.path ===
+                            '/src/app/playground/live-reload.style.ts' ||
+                            update.acceptedPath ===
+                                '/src/app/playground/live-reload.style.ts')
+                )
+        )
+        assert.equal(fullReload, false, 'TX mutation emitted full-reload')
+        assert.equal(
+            moduleUpdate,
+            true,
+            'TX mutation emitted no accepted live-reload module update'
+        )
+    } catch (error) {
+        primaryError = error
+    } finally {
+        if (originalWritten) {
+            try {
+                writeFileSync(liveReloadSource, original)
+                await waitForLiveReloadState(page, {
+                    mode: 'flex',
+                    count: 2,
+                    display: 'flex',
+                })
+                assert.equal(
+                    readFileSync(liveReloadSource).equals(originalBytes),
+                    true,
+                    'HMR proof did not restore the exact tracked source bytes'
+                )
+            } catch (error) {
+                restorationError = error
+            }
+        }
+        page.off('framenavigated', countNavigation)
+        observation?.dispose()
+    }
+
+    const failures = [primaryError, restorationError].filter(Boolean)
+    if (failures.length > 0) {
+        throw new AggregateError(
+            failures,
+            `Playground HMR proof failed${restorationError ? ' and source restoration verification failed' : ''}`
+        )
+    }
+    process.stdout.write('PLAYGROUND HMR PASS (flex -> grid -> flex)\n')
+}
+
+/**
+ * The built entries served statically with JavaScript disabled: the document
+ * itself is themed, so each entry's default mode shows its canvas and
+ * `color-scheme` under both OS preferences before any script runs.
+ */
+async function checkFirstPaint(browser) {
+    await build({
+        root,
+        configFile,
+        mode: 'playground',
+        logLevel: 'warn',
+        build: { outDir: firstPaintDir, emptyOutDir: true, sourcemap: false },
+    })
+    const server = await preview({
+        root,
+        configFile,
+        mode: 'playground',
+        logLevel: 'warn',
+        build: { outDir: firstPaintDir },
+        preview: { host: '127.0.0.1', port: 0, strictPort: true },
+    })
+    const address = server.httpServer.address()
+    const base = `http://127.0.0.1:${address.port}`
+    const expectations = [
+        {
+            entry: '/index.html',
+            light: ['rgb(255, 255, 255)', 'rgb(17, 19, 24)'],
+            dark: ['rgb(17, 19, 24)', 'rgb(247, 248, 250)'],
+        },
+        {
+            entry: '/admin.html',
+            light: ['rgb(246, 247, 249)', 'rgb(31, 41, 51)'],
+            dark: ['rgb(13, 17, 23)', 'rgb(240, 243, 246)'],
+        },
+    ]
+    try {
+        for (const { entry, light, dark } of expectations) {
+            for (const [colorScheme, [canvas, ink]] of [
+                ['light', light],
+                ['dark', dark],
+            ]) {
+                const context = await browser.newContext({
+                    colorScheme,
+                    javaScriptEnabled: false,
+                })
+                const page = await context.newPage()
+                const observation = observeErrors(page)
+                await page.goto(`${base}${entry}`, { waitUntil: 'load' })
+                assert.deepEqual(
+                    await page.evaluate(() => ({
+                        canvas: getComputedStyle(document.documentElement)
+                            .backgroundColor,
+                        ink: getComputedStyle(document.documentElement).color,
+                        colorScheme: getComputedStyle(document.documentElement)
+                            .colorScheme,
+                        rendered:
+                            document.getElementById('root').childElementCount,
+                    })),
+                    { canvas, ink, colorScheme: 'light dark', rendered: 0 },
+                    `${entry} under ${colorScheme}: first paint without JavaScript`
+                )
+                assert.deepEqual(observation.errors, [])
+                await context.close()
+            }
+        }
+    } finally {
+        await server.close()
+    }
+    process.stdout.write('PLAYGROUND FIRST PAINT PASS (no JavaScript)\n')
+}
+
+async function main() {
+    const live = await startLiveServer()
+    let client
+    await runWithCleanup(async () => {
+        client = await launch()
+        await runMatrixAgainstHost(client.page, live, 'live')
+        await runHmrProofAgainstHost(live, client.page)
+        await checkFirstPaint(client.context.browser())
+    }, [
+        { label: 'browser cleanup', run: () => client?.close() },
+        { label: 'live Vite server cleanup', run: () => live.close() },
+    ])
+    process.stdout.write(
+        `PLAYGROUND PASS (${EXPECTED_SCENARIO_COUNT} live scenarios + HMR + first paint)\n`
+    )
+}
+
+main().catch((error) => {
+    process.stderr.write(`${error.stack ?? error.message}\n`)
+    process.exitCode = 1
+})

@@ -1,0 +1,5 @@
+import { tx } from "@tailwind-x/core";
+
+export const tokens = tx.defineTokens({
+  foo: { bar: tx.token() },
+});

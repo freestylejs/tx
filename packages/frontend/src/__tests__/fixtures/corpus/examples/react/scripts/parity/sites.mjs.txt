@@ -1,0 +1,277 @@
+import { spawn } from 'node:child_process'
+import {
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    statSync,
+} from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '..'
+)
+const evidenceRoot = path.join(root, '.validation', 'pixel-parity')
+const sitesRoot = path.join(evidenceRoot, 'sites')
+const canonicalRawCss = path.join(evidenceRoot, 'raw.css')
+const rawSourceCss = path.join(
+    root,
+    'fixtures',
+    'pixel-parity',
+    'raw',
+    'app.css'
+)
+
+const MIME = new Map([
+    ['.css', 'text/css; charset=utf-8'],
+    ['.html', 'text/html; charset=utf-8'],
+    ['.js', 'text/javascript; charset=utf-8'],
+    ['.json', 'application/json; charset=utf-8'],
+    ['.map', 'application/json; charset=utf-8'],
+    ['.png', 'image/png'],
+    ['.svg', 'image/svg+xml'],
+    ['.txt', 'text/plain; charset=utf-8'],
+])
+
+export function assertContained(directory, candidate) {
+    const relative = path.relative(
+        path.resolve(directory),
+        path.resolve(candidate)
+    )
+    if (
+        relative === '..' ||
+        relative.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relative)
+    ) {
+        throw new Error(`Parity site path escaped ${directory}: ${candidate}`)
+    }
+}
+
+export function findNamedFile(directory, name) {
+    const visit = (current) => {
+        for (const entry of readdirSync(current, { withFileTypes: true })) {
+            const fileName = path.join(current, entry.name)
+            if (entry.isDirectory()) {
+                const nested = visit(fileName)
+                if (nested) return nested
+            } else if (entry.name === name) {
+                return fileName
+            }
+        }
+        return null
+    }
+    const found = visit(directory)
+    if (!found)
+        throw new Error(`Parity build did not emit ${name} under ${directory}`)
+    return found
+}
+
+function relativeUrl(directory, fileName) {
+    return path.relative(directory, fileName).split(path.sep).join('/')
+}
+
+function linkedCssAssets(siteRoot, htmlFile) {
+    const html = readFileSync(htmlFile, 'utf8')
+    const assets = [
+        ...html.matchAll(
+            /<link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["'][^>]*>/giu
+        ),
+        ...html.matchAll(
+            /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']stylesheet["'][^>]*>/giu
+        ),
+    ].map((match) => match[1])
+    const files = [...new Set(assets)].map((asset) => {
+        const htmlUrl = `http://parity.local/${relativeUrl(siteRoot, htmlFile)}`
+        const pathname = decodeURIComponent(new URL(asset, htmlUrl).pathname)
+        const fileName = path.resolve(siteRoot, `.${pathname}`)
+        assertContained(siteRoot, fileName)
+        if (!existsSync(fileName) || !statSync(fileName).isFile()) {
+            throw new Error(
+                `Parity HTML ${htmlFile} references missing CSS ${asset}`
+            )
+        }
+        return fileName
+    })
+    if (files.length === 0) {
+        throw new Error(`Parity HTML emitted no stylesheet link: ${htmlFile}`)
+    }
+    return files
+}
+
+export function cssEvidence(siteRoot, htmlFile) {
+    const files = linkedCssAssets(siteRoot, htmlFile)
+    return {
+        files: files.map((fileName) => relativeUrl(siteRoot, fileName)),
+        source: files
+            .map((fileName) => readFileSync(fileName, 'utf8'))
+            .join('\n'),
+    }
+}
+
+export function verifyEntryIsolation(sites) {
+    const appMarker = '--tx-parity-app-entry'
+    const adminMarker = '--tx-parity-admin-entry'
+    const rows = []
+    for (const mode of ['prod', 'dev']) {
+        const site = sites[mode]
+        if (!site?.cssByEntry) {
+            rows.push({
+                id: `${mode}:css-evidence`,
+                status: 'FAIL',
+                detail: 'TX parity site did not expose linked CSS evidence',
+            })
+            continue
+        }
+        const app = site.cssByEntry.app.source
+        const admin = site.cssByEntry.admin.source
+        const checks = [
+            {
+                id: `${mode}:app-own-marker`,
+                pass: app.includes(appMarker),
+                detail: `app CSS must contain ${appMarker}`,
+            },
+            {
+                id: `${mode}:app-no-admin-marker`,
+                pass: !app.includes(adminMarker),
+                detail: `app CSS must exclude ${adminMarker}`,
+            },
+            {
+                id: `${mode}:admin-own-marker`,
+                pass: admin.includes(adminMarker),
+                detail: `admin CSS must contain ${adminMarker}`,
+            },
+            {
+                id: `${mode}:admin-no-app-marker`,
+                pass: !admin.includes(appMarker),
+                detail: `admin CSS must exclude ${appMarker}`,
+            },
+        ]
+        for (const check of checks) {
+            rows.push({
+                id: check.id,
+                status: check.pass ? 'PASS' : 'FAIL',
+                detail: check.detail,
+            })
+        }
+    }
+    return {
+        status: rows.every((row) => row.status === 'PASS') ? 'PASS' : 'FAIL',
+        rows,
+        files: Object.fromEntries(
+            ['prod', 'dev'].map((mode) => [
+                mode,
+                {
+                    app: sites[mode]?.cssByEntry?.app.files ?? [],
+                    admin: sites[mode]?.cssByEntry?.admin.files ?? [],
+                },
+            ])
+        ),
+    }
+}
+
+/**
+ * Builds the raw, prod, dev and mutation sites in a child process
+ * (`build.mjs`) and returns its scenarios and sites.
+ */
+export async function buildParitySitesInChild() {
+    mkdirSync(evidenceRoot, { recursive: true })
+    const output = path.join(evidenceRoot, 'sites.json')
+    const child = spawn(
+        process.execPath,
+        [fileURLToPath(new URL('./build.mjs', import.meta.url)), output],
+        { stdio: 'inherit' }
+    )
+    const [code, signal] = await new Promise((resolve, reject) => {
+        child.once('error', reject)
+        child.once('exit', (exitCode, exitSignal) =>
+            resolve([exitCode, exitSignal])
+        )
+    })
+    if (code !== 0) {
+        throw new Error(
+            `parity site build failed with ${signal ?? `exit ${code}`}`
+        )
+    }
+    return JSON.parse(readFileSync(output, 'utf8'))
+}
+
+export async function startParitySiteServer(sites) {
+    const roots = new Map(
+        Object.entries(sites).map(([name, site]) => [name, site.root])
+    )
+    const server = createHttpServer((request, response) => {
+        try {
+            const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+            if (url.pathname === '/favicon.ico') {
+                response.writeHead(204)
+                response.end()
+                return
+            }
+            const segments = url.pathname.split('/').filter(Boolean)
+            const siteName = segments.shift()
+            const siteRoot = siteName ? roots.get(siteName) : undefined
+            if (!siteRoot) {
+                response.writeHead(404, {
+                    'content-type': 'text/plain; charset=utf-8',
+                })
+                response.end('Unknown parity site')
+                return
+            }
+            const relative = segments.join('/')
+            const fileName = path.resolve(siteRoot, relative)
+            assertContained(siteRoot, fileName)
+            if (!existsSync(fileName) || !statSync(fileName).isFile()) {
+                response.writeHead(404, {
+                    'content-type': 'text/plain; charset=utf-8',
+                })
+                response.end('Parity file not found')
+                return
+            }
+            const type = MIME.get(path.extname(fileName).toLowerCase())
+            response.writeHead(200, {
+                'content-type': type ?? 'application/octet-stream',
+                'cache-control': 'no-store',
+            })
+            response.end(readFileSync(fileName))
+        } catch (error) {
+            response.writeHead(500, {
+                'content-type': 'text/plain; charset=utf-8',
+            })
+            response.end(error instanceof Error ? error.message : String(error))
+        }
+    })
+    await new Promise((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(0, '127.0.0.1', resolve)
+    })
+    const address = server.address()
+    if (!address || typeof address === 'string') {
+        throw new Error('Parity HTTP server did not expose a TCP address')
+    }
+    return {
+        baseUrl: `http://127.0.0.1:${address.port}`,
+        url(siteName, fileName) {
+            const site = sites[siteName]
+            if (!site) throw new Error(`Unknown parity site ${siteName}`)
+            assertContained(site.root, fileName)
+            return `${this.baseUrl}/${siteName}/${relativeUrl(site.root, fileName)}`
+        },
+        close() {
+            return new Promise((resolve, reject) => {
+                server.close((error) => (error ? reject(error) : resolve()))
+            })
+        },
+    }
+}
+
+export const parityPaths = Object.freeze({
+    root,
+    evidenceRoot,
+    sitesRoot,
+    canonicalRawCss,
+    rawSourceCss,
+})

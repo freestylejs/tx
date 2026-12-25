@@ -1,0 +1,7 @@
+import { renderToString } from 'react-dom/server'
+import { RawParityScenario } from './raw.js'
+import type { ParityThemeMode } from './scenarios.js'
+
+export function renderScenario(id: string, mode: ParityThemeMode): string {
+    return renderToString(<RawParityScenario id={id} mode={mode} />)
+}

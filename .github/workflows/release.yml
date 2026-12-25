@@ -1,0 +1,115 @@
+name: Release
+
+# Every push to `main` runs CI. Pending changesets open or update the version pull request; once it is merged, the
+# versions the registry does not have are packed and published through npm trusted publishing (docs/contributing/releasing.md).
+# There is no npm token: only the `publish` job may ask for an OIDC identity, and it installs and builds nothing new.
+on:
+    push:
+        branches: [main]
+
+concurrency:
+    group: release-${{ github.ref }}
+    cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+    ci:
+        permissions:
+            contents: read
+        uses: ./.github/workflows/ci.yml
+
+    plan:
+        if: github.repository == 'freestylejs/tx'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        outputs:
+            mode: ${{ steps.plan.outputs.mode }}
+            publish-plan: ${{ steps.plan.outputs.publish-plan-artifact-id }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+              with:
+                  cache: 'false'
+            - id: plan
+              uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
+    version:
+        needs: plan
+        if: needs.plan.outputs.mode == 'version'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write # commits the versions and changelogs to the pull request's branch
+            pull-requests: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+              with:
+                  cache: 'false'
+            - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+              with:
+                  script: pnpm pkg:version
+                  commit-message: 'chore(release): version packages'
+                  pr-title: 'chore(release): version packages'
+              env:
+                  GITHUB_TOKEN: ${{ github.token }} # the changelog links pull requests and authors
+
+    # No release while a published Tailwind 4.x has a class the types do not offer, or offers one it does not have.
+    universe:
+        needs: plan
+        if: needs.plan.outputs.mode == 'publish'
+        permissions:
+            contents: read
+        uses: ./.github/workflows/universe.yml
+
+    pack:
+        needs: [plan, ci, universe]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        outputs:
+            tarballs: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+              with:
+                  cache: 'false'
+            - run: pnpm build
+            - id: pack
+              uses: changesets/action/pack@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+              with:
+                  publish-plan-artifact-id: ${{ needs.plan.outputs.publish-plan }}
+
+    publish:
+        needs: pack
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # The trusted publisher names this environment; its required reviewers, if any, approve each release.
+        environment:
+            name: npm
+            url: https://www.npmjs.com/package/@tailwind-x/core
+        permissions:
+            contents: write # tags and GitHub releases
+            id-token: write # npm trusted publishing and provenance
+        env:
+            npm_config_ignore_scripts: 'true'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+              with:
+                  cache: 'false'
+            - uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+              with:
+                  pack-dir-artifact-id: ${{ needs.pack.outputs.tarballs }}

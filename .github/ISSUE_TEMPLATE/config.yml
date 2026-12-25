@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+    - name: Security vulnerability
+      url: https://github.com/freestylejs/tx/security/advisories/new
+      about: Report it privately, never in a public issue.
+    - name: Documentation
+      url: https://github.com/freestylejs/tx/blob/main/docs/README.md
+      about: Guides, the reference and every TX diagnostic with its fix.

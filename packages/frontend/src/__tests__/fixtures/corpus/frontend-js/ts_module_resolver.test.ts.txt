@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import type {
+    TxModuleResolver,
+    TxModuleResolverCapability,
+    TxModuleResolverResult,
+} from '@tailwind-x/spec'
+import { temporaryWorkspace as createTemporaryWorkspace } from '@tailwind-x/test-utils'
+import { test } from 'vitest'
+import { createTypeScriptModuleResolver } from '../src/ts_module_resolver.js'
+
+const TSCONFIG = {
+    compilerOptions: {
+        module: 'esnext',
+        moduleResolution: 'bundler',
+        paths: {
+            '~/*': ['./src/*'],
+        },
+    },
+}
+
+async function temporaryWorkspace(
+    t: Parameters<typeof createTemporaryWorkspace>[0],
+    files: Record<string, string | Uint8Array> = {}
+) {
+    return createTemporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        ...files,
+    })
+}
+
+const VARIANTS_SOURCE = [
+    'import { tx } from "../tx-facade";',
+    'export const dataOpen = tx.condition("data-[state=open]");',
+    '',
+].join('\n')
+
+function modalSource(specifier: string) {
+    return [
+        'import { tx } from "../tx-facade";',
+        `import { dataOpen } from ${JSON.stringify(specifier)};`,
+        'export const modal = tx.style({',
+        '  [dataOpen]: { opacity: "opacity-100" },',
+        '});',
+        '',
+    ].join('\n')
+}
+
+test('tsconfig paths aliases resolve static imports across modules', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.json': JSON.stringify(TSCONFIG, null, 2),
+        'src/variants.ts': VARIANTS_SOURCE,
+        'src/modal.ts': modalSource('~/variants.js'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    const modal = result.exports.modal as unknown as {
+        readonly kind: 'call-marker'
+        readonly args: readonly [
+            {
+                readonly fields: readonly {
+                    readonly key: unknown
+                }[]
+            },
+        ]
+    }
+    assert.equal(modal.kind, 'call-marker')
+    const panelKey = modal.args[0].fields[0]?.key as {
+        readonly kind: 'condition'
+        readonly segment: string
+    }
+    assert.equal(panelKey.kind, 'condition')
+    assert.equal(panelKey.segment, 'data-[state=open]')
+    assert.deepEqual(
+        result.dependencies.map((file) => path.basename(file)),
+        ['variants.ts']
+    )
+})
+
+test('tsconfig extends chain merges paths for alias resolution', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.base.json': JSON.stringify(TSCONFIG, null, 2),
+        'tsconfig.json': JSON.stringify(
+            {
+                extends: './tsconfig.base.json',
+                compilerOptions: { module: 'esnext' },
+            },
+            null,
+            2
+        ),
+        'src/variants.ts': VARIANTS_SOURCE,
+        'src/modal.ts': modalSource('~/variants'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.deepEqual(
+        result.dependencies.map((file) => path.basename(file)),
+        ['variants.ts']
+    )
+})
+
+test('alias import without a tsconfig fails closed as unresolved', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/variants.ts': VARIANTS_SOURCE,
+        'src/modal.ts': modalSource('~/variants.js'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1006'),
+        true,
+        JSON.stringify(result.diagnostics)
+    )
+})
+
+test('unsupported TypeScript module resolution API fails closed with TX1810', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.json': JSON.stringify(TSCONFIG, null, 2),
+        'src/variants.ts': VARIANTS_SOURCE,
+        'src/modal.ts': modalSource('~/variants.js'),
+    })
+    const capability: TxModuleResolverCapability = {
+        id: 'fake@none',
+        strategy: 'none',
+        tsVersion: '9.9.9',
+        supported: false,
+        probedApis: ['findConfigFile', 'resolveModuleName'],
+    }
+    const resolver: TxModuleResolver = {
+        id: 'fake@none',
+        capability,
+        async resolve(): Promise<TxModuleResolverResult> {
+            return {
+                status: 'unsupported',
+                reason: 'installed TypeScript 9.9.9 removed the classic API',
+            }
+        },
+    }
+    const frontend = createTypeScriptFrontend({ moduleResolver: resolver })
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'TX1810'),
+        true,
+        JSON.stringify(result.diagnostics)
+    )
+})
+
+test('relative static imports keep working when the alias resolver is unsupported', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'src/variants.ts': VARIANTS_SOURCE,
+        'src/modal.ts': modalSource('./variants.js'),
+    })
+    const capability: TxModuleResolverCapability = {
+        id: 'fake@none',
+        strategy: 'none',
+        tsVersion: '9.9.9',
+        supported: false,
+        probedApis: [],
+    }
+    const resolver: TxModuleResolver = {
+        id: 'fake@none',
+        capability,
+        async resolve(): Promise<TxModuleResolverResult> {
+            return {
+                status: 'unsupported',
+                reason: 'not needed for relative imports',
+            }
+        },
+    }
+    const frontend = createTypeScriptFrontend({ moduleResolver: resolver })
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+})
+
+test('bare package specifiers stay out of the static graph even with a tsconfig', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.json': JSON.stringify(TSCONFIG, null, 2),
+        'src/modal.ts': [
+            'import { tx } from "../tx-facade";',
+            'import { useState } from "react";',
+            'export const modal = tx.style({ display: "flex" });',
+            'export const hook = useState;',
+            '',
+        ].join('\n'),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.deepEqual(result.dependencies, [])
+})
+
+test('self-paths fallback resolves tsconfig paths without TypeScript APIs', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tsconfig.json': JSON.stringify(TSCONFIG, null, 2),
+        'src/variants.ts': VARIANTS_SOURCE,
+        'src/modal.ts': modalSource('~/variants.js'),
+    })
+    // A resolver created from an API-less TS 7 module falls back to self-paths.
+    const resolver = createTypeScriptModuleResolver({
+        version: '7.0.2',
+        sys: {},
+    })
+    const frontend = createTypeScriptFrontend({ moduleResolver: resolver })
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/modal.ts'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.deepEqual(
+        result.dependencies.map((file) => path.basename(file)),
+        ['variants.ts']
+    )
+})

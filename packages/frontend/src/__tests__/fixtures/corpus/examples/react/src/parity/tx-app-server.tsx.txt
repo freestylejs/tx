@@ -1,0 +1,7 @@
+import { renderToString } from 'react-dom/server'
+import { TxAppParityScenario } from '../app/ParityScenarios.js'
+import type { ParityThemeMode } from './scenarios.js'
+
+export function renderScenario(id: string, mode: ParityThemeMode): string {
+    return renderToString(<TxAppParityScenario id={id} mode={mode} />)
+}

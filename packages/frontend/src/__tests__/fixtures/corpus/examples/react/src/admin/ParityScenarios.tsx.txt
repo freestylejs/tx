@@ -1,0 +1,20 @@
+import type { ParityThemeMode } from '../parity/scenarios.js'
+import { AdminPage } from './AdminPage.js'
+
+export function TxAdminParityScenario({
+    id,
+    mode,
+}: {
+    readonly id: string
+    readonly mode: ParityThemeMode
+}) {
+    if (id !== 'admin-light' && id !== 'admin-dark') {
+        throw new Error(`Unsupported admin parity scenario ${id}`)
+    }
+    return (
+        <AdminPage
+            mode={mode}
+            sectionProps={{ 'data-parity-id': 'admin-panel' }}
+        />
+    )
+}

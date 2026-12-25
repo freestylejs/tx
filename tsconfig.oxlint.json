@@ -1,0 +1,48 @@
+{
+    "compilerOptions": {
+        "paths": {
+            "@tailwind-x/cli": ["./packages/cli/src/index.ts"],
+            "@tailwind-x/compiler": ["./packages/compiler/src/index.ts"],
+            "@tailwind-x/core": ["./packages/core/src/index.ts"],
+            "@tailwind-x/core/cli": ["./packages/core/src/cli.ts"],
+            "@tailwind-x/core/config": ["./packages/core/src/config.ts"],
+            "@tailwind-x/core/entries/*": ["./packages/core/src/entries.ts"],
+            "@tailwind-x/core/eslint": ["./packages/core/src/eslint.ts"],
+            "@tailwind-x/core/next": ["./packages/core/src/next.ts"],
+            "@tailwind-x/core/postcss": ["./packages/core/src/postcss.ts"],
+            "@tailwind-x/core/session": ["./packages/core/src/session.ts"],
+            "@tailwind-x/core/vite": ["./packages/core/src/vite.ts"],
+            "@tailwind-x/core/webpack": ["./packages/core/src/webpack.ts"],
+            "@tailwind-x/eslint": ["./packages/eslint/src/index.ts"],
+            "@tailwind-x/frontend": ["./packages/frontend/src/index.ts"],
+            "@tailwind-x/hosts": ["./packages/hosts/src/index.ts"],
+            "@tailwind-x/hosts/next": ["./packages/hosts/src/next/index.ts"],
+            "@tailwind-x/hosts/postcss": [
+                "./packages/hosts/src/postcss/index.ts"
+            ],
+            "@tailwind-x/hosts/webpack": [
+                "./packages/hosts/src/webpack/index.ts"
+            ],
+            "@tailwind-x/hosts/webpack/loaders/css_loader": [
+                "./packages/hosts/src/webpack/loaders/css_loader.ts"
+            ],
+            "@tailwind-x/hosts/webpack/loaders/source_loader": [
+                "./packages/hosts/src/webpack/loaders/source_loader.ts"
+            ],
+            "@tailwind-x/model": ["./packages/model/src/index.ts"],
+            "@tailwind-x/runtime/internal": [
+                "./packages/runtime/src/internal.ts"
+            ],
+            "@tailwind-x/runtime/merge": ["./packages/runtime/src/merge.ts"],
+            "@tailwind-x/runtime/recipe": ["./packages/runtime/src/recipe.ts"],
+            "@tailwind-x/runtime/theme": ["./packages/runtime/src/theme.ts"],
+            "@tailwind-x/session": ["./packages/session/src/index.ts"],
+            "@tailwind-x/tailwind": ["./packages/tailwind/src/index.ts"],
+            "@tailwind-x/tailwind/child": [
+                "./packages/tailwind/src/child/main.ts"
+            ],
+            "@tailwind-x/testkit": ["./packages/testkit/src/index.ts"],
+            "@tailwind-x/typegen": ["./packages/typegen/src/index.ts"]
+        }
+    }
+}

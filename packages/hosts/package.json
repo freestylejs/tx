@@ -1,0 +1,97 @@
+{
+    "name": "@tailwind-x/hosts",
+    "version": "0.0.0",
+    "description": "Vite live and Frame, webpack, Next, PostCSS",
+    "license": "MIT",
+    "author": "freestyle",
+    "type": "module",
+    "sideEffects": false,
+    "private": true,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/freestylejs/tx.git",
+        "directory": "packages/hosts"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@tailwind-x/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./webpack": {
+            "@tailwind-x/source": "./src/webpack/index.ts",
+            "types": "./dist/webpack/index.d.ts",
+            "default": "./dist/webpack/index.js"
+        },
+        "./next": {
+            "@tailwind-x/source": "./src/next/index.ts",
+            "types": "./dist/next/index.d.ts",
+            "default": "./dist/next/index.js"
+        },
+        "./postcss": {
+            "@tailwind-x/source": "./src/postcss/index.ts",
+            "types": "./dist/postcss/index.d.ts",
+            "default": "./dist/postcss/index.js"
+        },
+        "./webpack/loaders/source_loader": {
+            "@tailwind-x/source": "./src/webpack/loaders/source_loader.ts",
+            "types": "./dist/webpack/loaders/source_loader.d.ts",
+            "default": "./dist/webpack/loaders/source_loader.js"
+        },
+        "./webpack/loaders/css_loader": {
+            "@tailwind-x/source": "./src/webpack/loaders/css_loader.ts",
+            "types": "./dist/webpack/loaders/css_loader.d.ts",
+            "default": "./dist/webpack/loaders/css_loader.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "ts:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@tailwind-x/session": "workspace:*",
+        "@tailwind-x/model": "workspace:*"
+    },
+    "peerDependencies": {
+        "vite": ">=8.0.0 <9.0.0",
+        "webpack": ">=5.0.0 <6.0.0",
+        "next": ">=16.0.0 <17.0.0",
+        "postcss": ">=8.1.0 <9.0.0"
+    },
+    "peerDependenciesMeta": {
+        "vite": {
+            "optional": true
+        },
+        "webpack": {
+            "optional": true
+        },
+        "next": {
+            "optional": true
+        },
+        "postcss": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "vite": "8.2.1",
+        "@tailwind-x/testkit": "workspace:*",
+        "@vitejs/plugin-vue": "6.0.10",
+        "vue": "3.5.44",
+        "@sveltejs/vite-plugin-svelte": "7.3.1",
+        "svelte": "5.57.3",
+        "webpack": "5.109.2",
+        "css-loader": "7.1.4",
+        "style-loader": "4.0.0",
+        "next": "16.3.0",
+        "react": "19.2.0",
+        "react-dom": "19.2.0",
+        "postcss": "8.5.32"
+    }
+}

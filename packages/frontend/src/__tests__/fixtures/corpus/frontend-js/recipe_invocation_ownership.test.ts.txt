@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import { test } from 'vitest'
+
+const PRELUDE = [
+    'import { tx } from "@tailwind-x/core";',
+    'const base = tx.style({ display: "flex" });',
+    'const selected = tx.style({ display: "grid" });',
+].join('\n')
+
+async function analyze(source: string) {
+    return createTypeScriptFrontend().analyzeModule({
+        fileName: '/virtual/recipe-invocation.ts',
+        source: `${PRELUDE}\n${source}`,
+        entryId: 'app',
+    })
+}
+
+for (const kind of ['recipe', 'slotRecipe'] as const) {
+    const declaration =
+        kind === 'recipe'
+            ? 'const choose = tx.recipe({ base, variants: { active: { true: selected, false: null } } });'
+            : 'const choose = tx.slotRecipe({ slots: ["root"], base: { root: base }, variants: { active: { true: { root: selected } } } });'
+    const result = kind === 'recipe' ? 'selection' : 'selection.root'
+
+    test(`${kind} direct invocation may bind its opaque result before a later TX consumer`, async () => {
+        const module = await analyze(
+            `${declaration}\nexport function view(active) { const selection = choose({ active }); return tx.props(${result}); }`
+        )
+        assert.deepEqual(module.diagnostics, [])
+        assert.ok(module.calls.some((call) => call.method === kind))
+        assert.equal(
+            module.projected.content.includes('display: "grid"'),
+            false
+        )
+    })
+
+    test(`${kind} approved outer invocation cannot certify a nested unknown recipe consumer`, async () => {
+        const module = await analyze(
+            `${declaration}\nexport function view() { const selection = choose({ active: consume(choose) }); return tx.props(${result}); }`
+        )
+        assert.ok(
+            module.diagnostics.some(
+                (diagnostic) => diagnostic.code === 'TX1505'
+            )
+        )
+    })
+
+    test(`${kind} invocation does not certify an unrelated or shadowed function call`, async () => {
+        for (const expression of [
+            'consume(choose)',
+            'choose.unknown({ active })',
+        ]) {
+            const module = await analyze(
+                `${declaration}\nexport function view(active) { return ${expression}; }`
+            )
+            assert.ok(
+                module.diagnostics.some(
+                    (diagnostic) => diagnostic.code === 'TX1505'
+                )
+            )
+        }
+        const shadowed = await analyze(
+            `${declaration}\nexport function view(choose) { return choose("ordinary"); }`
+        )
+        assert.deepEqual(shadowed.diagnostics, [])
+    })
+}

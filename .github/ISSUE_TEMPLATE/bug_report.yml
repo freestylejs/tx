@@ -1,0 +1,33 @@
+name: Bug report
+description: Something builds, types or renders wrongly
+labels: [bug]
+body:
+    - type: textarea
+      id: problem
+      attributes:
+          label: What happens, and what did you expect?
+          description: Include the TX code (`TX1201`) and the full message, if there is one.
+      validations:
+          required: true
+    - type: textarea
+      id: reproduction
+      attributes:
+          label: Reproduction
+          description: A repository link, or the smallest `tx.config.ts`, CSS entry and module that show it.
+      validations:
+          required: true
+    - type: textarea
+      id: doctor
+      attributes:
+          label: Output of `npx tx doctor`
+          description: It lists the installed versions of Tailwind-X, Tailwind CSS, Node.js and the build host.
+          render: text
+      validations:
+          required: true
+    - type: input
+      id: system
+      attributes:
+          label: Operating system and package manager
+          placeholder: macOS 15, pnpm 10.20
+      validations:
+          required: true

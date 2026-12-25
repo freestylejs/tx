@@ -1,0 +1,41 @@
+{
+    "name": "@tailwind-x/eslint",
+    "version": "0.0.0",
+    "description": "The lint rule",
+    "license": "MIT",
+    "author": "freestyle",
+    "type": "module",
+    "sideEffects": false,
+    "private": true,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/freestylejs/tx.git",
+        "directory": "packages/eslint"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@tailwind-x/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "ts:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@tailwind-x/frontend": "workspace:*",
+        "@tailwind-x/model": "workspace:*"
+    },
+    "devDependencies": {
+        "eslint": "9.39.5",
+        "vue-eslint-parser": "10.4.2"
+    }
+}

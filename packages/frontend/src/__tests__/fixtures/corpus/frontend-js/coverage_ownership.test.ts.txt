@@ -1,0 +1,468 @@
+import assert from 'node:assert/strict'
+import ts from '@tailwind-x/frontend-js/typescript'
+import { test } from 'vitest'
+import type { EvaluationResult } from '../src/evaluator.js'
+import { buildOwnership } from '../src/ownership.js'
+
+function parsed(text: string, fileName = '/project/source.tsx'): ts.SourceFile {
+    return ts.createSourceFile(
+        fileName,
+        text,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX
+    )
+}
+
+function declarations(sourceFile: ts.SourceFile) {
+    const output = new Map<string, unknown>()
+    for (const statement of sourceFile.statements) {
+        if (!ts.isVariableStatement(statement)) continue
+        for (const declaration of statement.declarationList.declarations) {
+            if (!ts.isIdentifier(declaration.name) || !declaration.initializer)
+                continue
+            output.set(declaration.name.text, {
+                name: declaration.name.text,
+                initializer: declaration.initializer,
+                declaration,
+                statement,
+                exported: Boolean(
+                    statement.modifiers?.some(
+                        (modifier) =>
+                            modifier.kind === ts.SyntaxKind.ExportKeyword
+                    )
+                ),
+            })
+        }
+    }
+    return output
+}
+
+function callExpressions(sourceFile: ts.SourceFile): ts.CallExpression[] {
+    const calls: ts.CallExpression[] = []
+    const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node)) calls.push(node)
+        ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+    return calls
+}
+
+function evaluation(
+    sourceFile: ts.SourceFile,
+    options: {
+        readonly values?: Readonly<Record<string, unknown>>
+        readonly txCalls?: readonly {
+            readonly method?: string
+            readonly declarationName?: string
+            readonly id?: string
+            readonly callIndex?: number
+        }[]
+        readonly dependencies?: Readonly<Record<string, readonly string[]>>
+        readonly txBindings?: readonly string[]
+    } = {}
+): EvaluationResult {
+    const decls = declarations(sourceFile)
+    const calls = callExpressions(sourceFile)
+    const evaluated = new Map<string, unknown>()
+    for (const [name, value] of Object.entries(options.values ?? {}))
+        evaluated.set(name, value)
+    return {
+        txBindings: (options.txBindings ?? ['tx']).map((localName) => ({
+            localName,
+            moduleSpecifier: 'tailwind-x',
+            entryId: 'app',
+        })),
+        calls: (options.txCalls ?? []).map((call, index) => {
+            const callNode = calls[call.callIndex ?? index]!
+            return {
+                id: call.id ?? `${sourceFile.fileName}#call-${index}`,
+                method: (call.method ?? 'compose') as never,
+                ...(call.declarationName
+                    ? { declarationName: call.declarationName }
+                    : {}),
+                value: {
+                    kind: 'call-marker',
+                    method: call.method ?? 'compose',
+                },
+                provenance: { file: sourceFile.fileName },
+                declarationNode: callNode,
+                callNode,
+            }
+        }) as never,
+        exports: {},
+        declarations: decls as never,
+        evaluatedDeclarations: evaluated as never,
+        dependencies: new Map(
+            Object.entries(options.dependencies ?? {}).map(([name, deps]) => [
+                name,
+                new Set(deps),
+            ])
+        ),
+        diagnostics: [],
+    }
+}
+
+function record(result: ReturnType<typeof buildOwnership>, name: string) {
+    return result.records.find((item) => item.symbolName === name)!
+}
+
+test('ownership classifies TX-exclusive, raw-only call/property/JSX/tagged-template and dependency spans', () => {
+    const sourceFile = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'const style = 1;',
+            'const rawCall = 2;',
+            'const rawClass = 3;',
+            'const rawJsx = 4;',
+            'const rawTag = 5;',
+            'const result = tx.compose(style);',
+            'clsx(rawCall);',
+            'const props = { class: rawClass };',
+            'const jsx = <div className={rawJsx} />;',
+            'tag`x ${rawTag}`;',
+        ].join('\n')
+    )
+    const result = buildOwnership(
+        sourceFile,
+        'app',
+        evaluation(sourceFile, {
+            txCalls: [
+                {
+                    declarationName: 'result',
+                    callIndex: 0,
+                    id: `${sourceFile.fileName}#style`,
+                },
+            ],
+        })
+    )
+    assert.equal(record(result, 'style').class, 'TX_EXCLUSIVE')
+    assert.equal(record(result, 'result').class, 'TX_EXCLUSIVE')
+    assert.equal(record(result, 'rawCall').class, 'RAW_EXCLUSIVE')
+    assert.equal(record(result, 'rawClass').class, 'RAW_EXCLUSIVE')
+    assert.equal(record(result, 'rawJsx').class, 'RAW_EXCLUSIVE')
+    assert.equal(record(result, 'rawTag').class, 'RAW_EXCLUSIVE')
+    assert.ok(record(result, 'rawCall').rawConsumers.includes('call:clsx'))
+    assert.ok(
+        record(result, 'rawClass').rawConsumers.includes('property:class')
+    )
+    assert.ok(record(result, 'rawJsx').rawConsumers.includes('jsx:className'))
+    assert.ok(record(result, 'rawTag').rawConsumers.includes('tagged-template'))
+    assert.equal(result.spans.length, 2)
+    assert.ok(result.spans.some((span) => span.ownerKind === 'call'))
+})
+
+test('ownership rejects mixed TX/raw and TX/unknown terminal consumers while unknown-only stays non-utility', () => {
+    const mixed = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'const value = 1;',
+            'const result = tx.compose(value);',
+            'classNames(value);',
+        ].join('\n')
+    )
+    assert.throws(
+        () =>
+            buildOwnership(
+                mixed,
+                'app',
+                evaluation(mixed, {
+                    txCalls: [{ declarationName: 'result', callIndex: 0 }],
+                })
+            ),
+        /TX1502/u
+    )
+
+    const unknown = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'const value = 1;',
+            'const result = tx.compose(value);',
+            'consume(value);',
+        ].join('\n')
+    )
+    assert.throws(
+        () =>
+            buildOwnership(
+                unknown,
+                'app',
+                evaluation(unknown, {
+                    txCalls: [{ declarationName: 'result', callIndex: 0 }],
+                })
+            ),
+        /TX1505/u
+    )
+
+    const unknownOnly = parsed('const value = 1; consume(value);')
+    const result = buildOwnership(
+        unknownOnly,
+        'app',
+        evaluation(unknownOnly, { txBindings: [] })
+    )
+    assert.equal(record(result, 'value').class, 'NON_UTILITY')
+})
+
+test('identifier taxonomy ignores declaration/type/property names; style value references are runtime values', () => {
+    const sourceFile = parsed(
+        [
+            'import defaultImport, { named as imported } from "pkg";',
+            'import * as namespaceImport from "pkg2";',
+            'import legacy = require("legacy");',
+            'export { imported as exported };',
+            'namespace Space { export const inside = 1 }',
+            'enum Choice { Member }',
+            'interface Shape<T> { prop: T; method(value: T): T }',
+            'type Alias = Shape<string>;',
+            'class Klass { prop = 1; method() { return 1 } get value() { return 1 } set value(next: number) {} }',
+            'const { source: bound } = { source: 1 };',
+            'const [first] = [1];',
+            'function declaration(parameter: number) { const local = parameter; return local }',
+            'const expression = function namedExpression(parameter: number) { return parameter };',
+            'const classExpression = class NamedClass {};',
+            'label: for (;;) { break label; }',
+            'const meta = import.meta;',
+            'const style = 1;',
+            'const key = "item";',
+            'consume({ [key]: style });',
+            'consume({ item: style });',
+            'const shorthand = { style };',
+            'const optional = (false ? { item: style } : {});',
+            'type StyleType = typeof style;',
+        ].join('\n')
+    )
+    const result = buildOwnership(
+        sourceFile,
+        'app',
+        evaluation(sourceFile, {
+            txBindings: [],
+            values: {
+                style: {
+                    kind: 'handle',
+                    reference: `${sourceFile.fileName}#style`,
+                },
+            },
+        })
+    )
+    // docs/architecture/OPAQUE_STYLE_VALUES.md, A and F: every reference to
+    // a style value outside TX is one aggregate runtime-value consumer.
+    assert.equal(record(result, 'style').class, 'TX_EXCLUSIVE')
+    assert.deepEqual(record(result, 'style').txConsumers, [
+        `${sourceFile.fileName}#style#runtime-value`,
+    ])
+
+    // Declaration, type and property-name positions are no references.
+    const namesOnly = parsed(
+        [
+            'interface Shape { style: number }',
+            'class Klass { style = 1; method() { return 1 } }',
+            'const style = 1;',
+            'const holder = { style: 2 };',
+            'holder.style;',
+            'type StyleType = typeof style;',
+        ].join('\n')
+    )
+    const namesOnlyResult = buildOwnership(
+        namesOnly,
+        'app',
+        evaluation(namesOnly, {
+            txBindings: [],
+            values: {
+                style: {
+                    kind: 'handle',
+                    reference: `${namesOnly.fileName}#style`,
+                },
+            },
+        })
+    )
+    assert.equal(record(namesOnlyResult, 'style').class, 'NON_UTILITY')
+})
+
+test('style values in wrapped static object groups are runtime values', () => {
+    for (const make of [
+        (file: string) => ({ kind: 'handle', reference: `${file}#style` }),
+        (file: string) => ({
+            kind: 'call-marker',
+            method: 'style',
+            referencePrefix: `${file}#style`,
+        }),
+        (file: string) => ({
+            kind: 'call-marker',
+            method: 'contract.style',
+            referencePrefix: `${file}#style`,
+        }),
+    ]) {
+        const sourceFile = parsed(
+            [
+                'const style = 1;',
+                'export const group = (({ item: style }) as const);',
+            ].join('\n')
+        )
+        const value = make(sourceFile.fileName)
+        const result = buildOwnership(
+            sourceFile,
+            'app',
+            evaluation(sourceFile, {
+                txBindings: [],
+                values: { style: value },
+            })
+        )
+        assert.equal(record(result, 'style').class, 'TX_EXCLUSIVE')
+        assert.match(result.spans[0]!.ownerId, /runtime-value/u)
+    }
+
+    const ordinary = parsed(
+        'const style = 1; export const group = { item: style };'
+    )
+    const ordinaryResult = buildOwnership(
+        ordinary,
+        'app',
+        evaluation(ordinary, {
+            txBindings: [],
+            values: { style: { kind: 'call-marker', method: 'unknown' } },
+        })
+    )
+    assert.equal(record(ordinaryResult, 'style').class, 'NON_UTILITY')
+})
+
+test('TX member roots cover nested property and tagged-template terminals while non-member calls stay ordinary', () => {
+    const sourceFile = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'const nested = 1;',
+            'const tagged = 2;',
+            'const ordinary = 3;',
+            'tx.css.raw(nested);',
+            'tx.css.cssValue`value ${tagged}`;',
+            '(tx.style)(ordinary);',
+        ].join('\n')
+    )
+    const result = buildOwnership(sourceFile, 'app', evaluation(sourceFile))
+    assert.equal(record(result, 'nested').class, 'NON_UTILITY')
+    assert.equal(record(result, 'tagged').class, 'NON_UTILITY')
+    assert.equal(record(result, 'ordinary').class, 'NON_UTILITY')
+})
+
+test('contract receiver names participate in TX member-root ownership and ordinary module calls do not', () => {
+    const sourceFile = parsed(
+        [
+            'import { consume } from "pkg";',
+            'const contract = 1;',
+            'const value = 2;',
+            'contract.style(value);',
+            'contract(value);',
+            'consume(value);',
+        ].join('\n')
+    )
+    const result = buildOwnership(
+        sourceFile,
+        'app',
+        evaluation(sourceFile, {
+            txBindings: [],
+            values: { contract: { kind: 'contract' } },
+        })
+    )
+    assert.equal(record(result, 'value').class, 'NON_UTILITY')
+})
+
+test('compiler-owned imported graph values reject raw and unknown escapes but allow alias-to-TX terminals', () => {
+    const raw = parsed('import { fragment } from "./lib"; clsx(fragment);')
+    assert.throws(
+        () =>
+            buildOwnership(
+                raw,
+                'app',
+                evaluation(raw, { txBindings: [] }),
+                new Set(['fragment'])
+            ),
+        /TX1502/u
+    )
+
+    const unknown = parsed(
+        'import { fragment } from "./lib"; consume(fragment);'
+    )
+    assert.throws(
+        () =>
+            buildOwnership(
+                unknown,
+                'app',
+                evaluation(unknown, { txBindings: [] }),
+                new Set(['fragment'])
+            ),
+        /TX1505/u
+    )
+
+    const valid = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'import { fragment } from "./lib";',
+            'const alias = fragment;',
+            'const result = tx.compose(alias);',
+        ].join('\n')
+    )
+    assert.doesNotThrow(() =>
+        buildOwnership(
+            valid,
+            'app',
+            evaluation(valid, {
+                txCalls: [{ declarationName: 'result', callIndex: 0 }],
+            }),
+            new Set(['fragment'])
+        )
+    )
+})
+
+test('TX call registration covers declaration-less calls and declaration self-reference filtering', () => {
+    const sourceFile = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'const style = 1;',
+            'tx.compose(style);',
+            'const result = tx.compose(style);',
+        ].join('\n')
+    )
+    const result = buildOwnership(
+        sourceFile,
+        'app',
+        evaluation(sourceFile, {
+            txCalls: [
+                { callIndex: 0 },
+                {
+                    declarationName: 'style',
+                    callIndex: 1,
+                    id: `${sourceFile.fileName}#self`,
+                },
+            ],
+        })
+    )
+    assert.equal(record(result, 'style').class, 'TX_EXCLUSIVE')
+})
+
+test('ownership dependency propagation reaches fixed point and ignores absent graph nodes/type-only references', () => {
+    const sourceFile = parsed(
+        [
+            'import { tx } from "@tailwind-x/core";',
+            'const leaf = 1;',
+            'const middle = 2;',
+            'const root = 3;',
+            'type LeafType = typeof leaf;',
+            'const result = tx.compose(root);',
+        ].join('\n')
+    )
+    const result = buildOwnership(
+        sourceFile,
+        'app',
+        evaluation(sourceFile, {
+            txCalls: [{ declarationName: 'result', callIndex: 0 }],
+            dependencies: {
+                root: ['middle'],
+                middle: ['leaf'],
+                absent: ['leaf'],
+                leaf: ['missing'],
+            },
+        })
+    )
+    assert.equal(record(result, 'root').class, 'TX_EXCLUSIVE')
+    assert.equal(record(result, 'middle').class, 'TX_EXCLUSIVE')
+    assert.equal(record(result, 'leaf').class, 'TX_EXCLUSIVE')
+    assert.ok(result.spans.some((span) => span.ownerKind === 'dependency'))
+})

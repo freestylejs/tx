@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+import { assertCanonicalPublicLayout } from './test-support.mjs'
+
+const result = assertCanonicalPublicLayout({
+    expectedEntries: ['admin', 'app'],
+})
+console.log(
+    `canonical generated layout: ${result.files.length + 1} public files across ${result.entryIds.length} entries`
+)

@@ -1,0 +1,12 @@
+import type { TxConfigInput } from '@tailwind-x/core/config'
+
+export interface TxExampleConfigOptions {
+    readonly projectPrefix?: string
+    readonly outputSuffix?: string
+    readonly build?: TxConfigInput['build']
+    readonly typegen?: TxConfigInput['typegen']
+}
+
+export function createExampleConfig(
+    options?: TxExampleConfigOptions
+): TxConfigInput

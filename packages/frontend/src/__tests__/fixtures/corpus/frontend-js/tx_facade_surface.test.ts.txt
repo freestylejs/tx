@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import { test } from 'vitest'
+
+test('V1 frontend rejects internal bind methods on the author-facing facade', async () => {
+    const frontend = createTypeScriptFrontend()
+    const cases = [
+        {
+            name: 'bind',
+            source: 'export const s = tx.bind("root");',
+        },
+        {
+            name: 'bindTheme',
+            source: 'export const s = tx.bindTheme("light");',
+        },
+        {
+            name: 'bindThemeOverride',
+            source: 'export const s = tx.bindThemeOverride("override");',
+        },
+    ]
+    for (const item of cases) {
+        const result = await frontend.analyzeModule({
+            fileName: `/virtual/facade-${item.name}.ts`,
+            source: [
+                'import { tx } from "@tailwind-x/core/entries/app";',
+                item.source,
+            ].join('\n'),
+            entryId: 'app',
+            txModule: '@tailwind-x/core/entries/app',
+        })
+        assert.equal(
+            result.diagnostics.some(
+                (diagnostic) =>
+                    diagnostic.code === 'TX1006' &&
+                    diagnostic.message.includes(item.name)
+            ),
+            true,
+            item.name
+        )
+    }
+})

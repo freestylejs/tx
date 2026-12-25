@@ -1,0 +1,11 @@
+{
+    "name": "tx-edge-tw-4.2.4",
+    "version": "0.0.0",
+    "description": "Edge install: tailwindcss and @tailwindcss/oxide 4.2.4, exactly as a project installs them",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@tailwindcss/oxide": "4.2.4",
+        "tailwindcss": "4.2.4"
+    }
+}

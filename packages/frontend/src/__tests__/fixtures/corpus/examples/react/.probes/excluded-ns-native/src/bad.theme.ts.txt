@@ -1,0 +1,14 @@
+import { tx } from "@tailwind-x/core";
+
+export const tokens = tx.defineTokens({
+  animate: { spin: tx.token({ override: "tailwind-default" }) },
+});
+
+// `animate` is a resource namespace: the generated native surface has no
+// such property, so this authoring is a TypeScript error. The build path
+// (no typecheck) must still fail closed with TX1267.
+export const appTheme = tx.createTheme(tokens, (t) => ({
+  animate: {
+    spin: t.native.animate("spin"),
+  },
+}));

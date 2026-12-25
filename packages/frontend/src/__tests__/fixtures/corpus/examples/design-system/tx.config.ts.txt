@@ -1,0 +1,8 @@
+import { defineConfig } from '@tailwind-x/core/config'
+
+export default defineConfig({
+    css: './src/styles.css',
+    include: ['./src/**/*.{ts,tsx}'],
+    output: './dist/styles.css',
+    theme: './src/theme.ts#uiTheme',
+})

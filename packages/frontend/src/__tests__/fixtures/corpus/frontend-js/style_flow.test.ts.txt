@@ -1,0 +1,980 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { createTypeScriptFrontend } from '@tailwind-x/frontend-js'
+import ts from '@tailwind-x/frontend-js/typescript'
+import { temporaryWorkspace } from '@tailwind-x/test-utils'
+import { test } from 'vitest'
+import { createModuleBindings } from '../src/module_bindings.js'
+import { analyzeStyleFlow, type StyleTemplate } from '../src/style_flow.js'
+
+// docs/architecture/OPAQUE_STYLE_VALUES.md, obligations: style values flow
+// like values; TX1502 follows the module's own dataflow; TX1504 needs a
+// proven container; results do not depend on evaluation order.
+
+const SHEET =
+    'import { tx } from "../tx-facade";\nexport const s = tx.create({ base: { display: "flex", color: "text-white" }, active: { color: "text-black" }, idle: { color: "text-gray-500" }, sm: { padding: "p-1" }, lg: { padding: "p-4" } });\n'
+const LOCAL_SHEET = SHEET.replace('export const s', 'const s')
+
+async function diagnostics(
+    t: Parameters<typeof temporaryWorkspace>[0],
+    files: Record<string, string>,
+    entry = 'src/A.tsx'
+) {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        ...files,
+    })
+    const graph = await createTypeScriptFrontend().analyzeGraph(
+        [path.join(root, entry)],
+        { entryId: 'app', txModule: '../tx-facade' }
+    )
+    return graph.diagnostics.map(
+        (diagnostic) => `${diagnostic.code} ${diagnostic.message}`
+    )
+}
+
+const module = (body: string, sheet = SHEET) => ({ 'src/A.tsx': sheet + body })
+
+const LEGAL: Record<string, Record<string, string>> = {
+    'conditional in props': module(
+        'export const A = ({ on }) => <div {...tx.props(s.base, on && s.active)} />;\n'
+    ),
+    'local alias ternary': module(
+        'export const A = ({ on }) => { const st = on ? s.active : s.idle; return <div {...tx.props(s.base, st)} />; };\n'
+    ),
+    'helper returning style': module(
+        'function pick(on) { return on ? s.active : s.idle; }\nexport const A = ({ on }) => <div {...tx.props(s.base, pick(on))} />;\n'
+    ),
+    'arrow helper returning style': module(
+        'const pick = (on) => (on ? s.active : s.idle);\nexport const A = ({ on }) => <div {...tx.props(s.base, pick(on))} />;\n'
+    ),
+    'variant map index': module(
+        'const sizes = { sm: s.sm, lg: s.lg };\nexport const A = ({ size }) => <div {...tx.props(s.base, sizes[size])} />;\n'
+    ),
+    'xstyle prop': module(
+        'export const A = ({ xstyle }) => <div {...tx.props(s.base, xstyle)} />;\nexport const B = () => <A xstyle={s.active} />;\n'
+    ),
+    'default param style': module(
+        'export const A = ({ st = s.idle }) => <div {...tx.props(s.base, st)} />;\n'
+    ),
+    'hook returning styles': module(
+        'function useStyles(on) { return [s.base, on && s.active]; }\nexport const A = ({ on }) => <div {...tx.props(...useStyles(on))} />;\n'
+    ),
+    'non-exported sheet through a helper': module(
+        'function pick(on) { return on ? s.active : s.idle; }\nexport const A = ({ on }) => <div {...tx.props(s.base, pick(on))} />;\n',
+        LOCAL_SHEET
+    ),
+    'helper in the defining module': {
+        'src/styles.ts': `${SHEET}export function pick(on) { return on ? s.active : s.idle; }\n`,
+        'src/A.tsx':
+            'import { tx } from "../tx-facade";\nimport { s, pick } from "./styles";\nexport const A = ({ on }) => <div {...tx.props(s.base, pick(on))} />;\n',
+    },
+    'imported values through a local helper': {
+        'src/styles.ts': SHEET,
+        'src/A.tsx':
+            'import { tx } from "../tx-facade";\nimport { s } from "./styles";\nfunction pick(on) { return on ? s.active : s.idle; }\nexport const A = ({ on }) => <div {...tx.props(s.base, pick(on))} />;\n',
+    },
+    'computed-key and private groups': module(
+        'const key = "x";\nconst privateGroup = { input: s.base };\nexport const dynamic = { [key]: s.active };\nexport const A = () => <div {...tx.props(privateGroup.input, dynamic[key])} />;\n'
+    ),
+    'output conversions in raw consumers': module(
+        'function pick(on) { return on ? s.active : s.idle; }\nexport const A = ({ on }) => <div className={tx.className(pick(on))} />;\n'
+    ),
+    'identity helper used with strings and styles': module(
+        'const id = (x) => x;\nexport const A = () => <div className={id("px-2")} {...tx.props(id(s.active))} />;\n'
+    ),
+    'captured sink helper called with strings': module(
+        'import clsx from "clsx";\nfunction outer(x) { const inner = () => clsx(x); return inner(); }\nexport const A = () => <div className={outer("px-2")} />;\n'
+    ),
+    'uncalled own-parameter sink': module(
+        'import clsx from "clsx";\nfunction later(x) { return clsx(x); }\nexport const A = () => <div {...tx.props(s.base)} />;\n'
+    ),
+    'raw field selected beside a handle': module(
+        'function pick(o) { return o.label; }\nconst item = { label: "px-2", style: s.active };\nexport const A = () => <div className={pick(item)} data-x={item.label} />;\nexport const B = () => <div className={item.label} />;\n'
+    ),
+    'projected handle and array helper': module(
+        'function member({ item }) { return item; }\nconst both = (on) => [s.base, on && s.active];\nexport const A = ({ on }) => <div {...tx.props(member({ item: s.active }), both(on))} />;\n'
+    ),
+    'Style Contract xstyle prop': {
+        'src/A.tsx':
+            'import { tx } from "../tx-facade";\nconst buttonXstyle = tx.defineStyleContract("@app/Button.xstyle", { families: ["color"] });\nconst base = tx.style({ display: "flex" });\nexport const loud = buttonXstyle.style({ color: "text-black" });\nexport const Button = ({ xstyle }) => <button {...tx.props(base, xstyle)} />;\nconst pick = (on) => (on ? loud : undefined);\nexport const A = ({ on }) => <Button xstyle={pick(on)} />;\n',
+    },
+    'shadowed name': module(
+        'export const A = () => { const s = { active: "px-2" }; return <div className={s.active} />; };\n'
+    ),
+}
+
+for (const [name, files] of Object.entries(LEGAL))
+    test(`legal composition: ${name}`, async (t) => {
+        assert.deepEqual(await diagnostics(t, files), [])
+    })
+
+const RAW: Record<string, Record<string, string>> = {
+    'direct className': module(
+        'export const A = () => <div className={s.active} />;\n'
+    ),
+    'class property': module('export const props = { class: s.active };\n'),
+    'clsx through an alias': module(
+        'import clsx from "clsx";\nexport const A = ({ on }) => { const st = on ? s.active : s.idle; return <div className={clsx(st)} />; };\n'
+    ),
+    'helper return into className': module(
+        'function pick(on) { return on ? s.active : s.idle; }\nexport const A = ({ on }) => <div className={pick(on)} />;\n'
+    ),
+    'pass-through helper': module(
+        'function id(x) { return x; }\nexport const A = () => { const h = id(s.active); return <div className={h} />; };\n'
+    ),
+    'parameter sink inside a helper': module(
+        'function raw(x) { return <div className={x} />; }\nexport const A = () => raw(s.active);\n'
+    ),
+    'destructured parameter sink, two calls deep': module(
+        'import cx from "cx";\nfunction inner({ v }) { return cx(v); }\nfunction outer(o) { return inner(o); }\nexport const A = () => outer({ v: s.active });\n'
+    ),
+    'spread and rest': module(
+        'function third(a, b, c) { return c; }\nexport const A = ({ xs }) => <div className={third(...xs, s.active)} />;\n'
+    ),
+    'rest parameter sink': module(
+        'import clsx from "clsx";\nfunction all(...items) { return clsx(items); }\nexport const A = () => all("a", s.active);\n'
+    ),
+    'mutual recursion': module(
+        'function a(n, h) { return n > 0 ? b(n - 1, h) : h; }\nfunction b(n, h) { return a(n, h); }\nexport const A = () => <div className={a(2, s.active)} />;\n'
+    ),
+    'inline compose and empty compose': module(
+        'export const A = ({ on }) => <div className={on ? tx.compose(s.active) : tx.compose()} />;\n'
+    ),
+    'helper returning empty compose': module(
+        'const none = () => tx.compose();\nexport const A = () => <div className={none()} />;\n'
+    ),
+    'captured outer value': module(
+        'function outer(x) { const inner = () => x; return inner(); }\nexport const A = () => <div className={outer(s.active)} />;\n'
+    ),
+    'mixed-kind joins': module(
+        'import clsx from "clsx";\nfunction choose(x, on) { return on ? x : []; }\nexport const A = ({ on }) => <div className={clsx(choose(s.active, on))} data-a={String(clsx(on ? tx.compose() : []))} />;\n'
+    ),
+    'path beyond depth 4': module(
+        'function deep(o) { return o.a.b.c.d.e.f; }\nexport const A = () => <div className={deep({ a: { b: { c: { d: { e: { f: s.active } } } } } })} />;\n'
+    ),
+    'projection of a widened value': module(
+        'import clsx from "clsx";\nfunction first(x, on) { return (on ? [x] : x)[0]; }\nexport const A = ({ on }) => <div className={clsx(first({ flex: s.active }, on))} />;\n'
+    ),
+    'captured sink': module(
+        'import clsx from "clsx";\nfunction outer(x) { const inner = () => clsx(x); inner(); }\nexport const A = () => outer(s.active);\n'
+    ),
+    'three captured closures': module(
+        'import clsx from "clsx";\nfunction outer(x) { const a = () => { const b = () => { const c = () => clsx(x); c(); }; b(); }; a(); }\nexport const A = () => outer(s.active);\n'
+    ),
+    'closure passed as a callback': module(
+        'import clsx from "clsx";\nfunction outer(x) { return [1].map(() => clsx(x)); }\nexport const A = () => outer(s.active);\n'
+    ),
+    'uncalled helper with a captured handle sink': module(
+        'import clsx from "clsx";\nfunction never() { return clsx(s.active); }\nexport const A = () => <div {...tx.props(s.base)} />;\n'
+    ),
+    'handle field read': module(
+        'export const A = () => <div className={s.active.__txClassName} />;\n'
+    ),
+    'imported through an alias': {
+        'src/styles.ts': SHEET,
+        'src/A.tsx':
+            'import { s } from "./styles";\nexport const A = () => { const st = s.active; return <div className={st} />; };\n',
+    },
+    'imported through a re-export': {
+        'src/styles.ts': SHEET,
+        'src/index.ts': 'export { s } from "./styles";\n',
+        'src/A.tsx':
+            'import { s } from "./index";\nexport const A = () => { const st = s.active; return <div className={st} />; };\n',
+    },
+    'tagged template': module(
+        'const css = (parts, ...values) => values.join(" ");\nexport const A = () => <div data-x={css`${s.active}`} />;\n'
+    ),
+}
+
+for (const [name, files] of Object.entries(RAW))
+    test(`raw boundary: ${name}`, async (t) => {
+        const codes = await diagnostics(t, files)
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            codes.join('\n') || 'no diagnostics'
+        )
+    })
+
+const CONTAINERS: Record<string, Record<string, string>> = {
+    'sheet as an operand': module(
+        'export const A = () => <div {...tx.props(s)} />;\n'
+    ),
+    'helper returning a group': module(
+        'const group = () => ({ a: s.active });\nexport const A = () => <div {...tx.props(group())} />;\n'
+    ),
+    'identity of a sheet': module(
+        'const id = (x) => x;\nexport const A = () => <div {...tx.props(id(s))} />;\n'
+    ),
+    'array of a sheet': module(
+        'const wrap = (x) => [x];\nexport const A = () => <div {...tx.props(wrap(s))} />;\n'
+    ),
+}
+
+for (const [name, files] of Object.entries(CONTAINERS))
+    test(`container operand: ${name}`, async (t) => {
+        const codes = await diagnostics(t, files)
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1504')),
+            codes.join('\n') || 'no diagnostics'
+        )
+    })
+
+test('an operand of unknown shape is never a container diagnostic', async (t) => {
+    assert.deepEqual(
+        await diagnostics(
+            t,
+            module(
+                'import { foreign } from "foreign";\nconst viaForeign = (x) => foreign(x);\nexport const A = ({ p }) => <div {...tx.props(p, viaForeign(s))} />;\n'
+            )
+        ),
+        []
+    )
+})
+
+test('a fragment in a container keeps the fragment ownership rules', async (t) => {
+    const codes = await diagnostics(t, {
+        'src/A.tsx':
+            'import { tx } from "../tx-facade";\nconst f = tx.fragment({ color: "text-white" });\nexport const A = ({ on }) => { const c = on ? f.color : f.color; return <div className={c} />; };\n',
+    })
+    assert.ok(
+        codes.some((code) => /^TX150[25]/u.test(code)),
+        codes.join('\n')
+    )
+})
+
+test('a producer without handle references is named by its call site', async (t) => {
+    const codes = await diagnostics(
+        t,
+        module('export const A = () => <div className={tx.compose()} />;\n')
+    )
+    assert.match(
+        codes.join('\n'),
+        /TX1502 Style value tx\.compose\(\)@\d+:\d+/u
+    )
+})
+
+// --- Order independence -------------------------------------------------
+
+function direct(source: string, reverse: boolean) {
+    const sourceFile = ts.createSourceFile(
+        '/order.tsx',
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX
+    )
+    const roots = new Map<string, StyleTemplate>([
+        [
+            's',
+            {
+                kind: 'object',
+                fields: new Map([
+                    ['a', { kind: 'handle', key: 's.a' }],
+                    ['b', { kind: 'handle', key: 's.b' }],
+                ]),
+            },
+        ],
+        ['h', { kind: 'handle', key: 'h' }],
+    ])
+    const result = analyzeStyleFlow(
+        sourceFile,
+        createModuleBindings(sourceFile),
+        {
+            styleRoot: (identifier) => roots.get(identifier.text),
+            classifyCall(call) {
+                const callee = call.expression
+                if (
+                    !ts.isPropertyAccessExpression(callee) ||
+                    !ts.isIdentifier(callee.expression) ||
+                    callee.expression.text !== 'tx'
+                )
+                    return null
+                if (['props', 'className'].includes(callee.name.text))
+                    return { kind: 'output' }
+                if (callee.name.text === 'compose') return { kind: 'compose' }
+                return { kind: 'opaque' }
+            },
+        },
+        { reverse }
+    )
+    // The converged handle origins of each `tx.compose` call's operands: the
+    // fixed point's provenance, observed where a composition consumes it.
+    const composeOrigins: {
+        range: readonly [number, number]
+        keys: readonly string[]
+    }[] = []
+    const visit = (node: ts.Node): void => {
+        if (
+            ts.isCallExpression(node) &&
+            ts.isPropertyAccessExpression(node.expression) &&
+            ts.isIdentifier(node.expression.expression) &&
+            node.expression.expression.text === 'tx' &&
+            node.expression.name.text === 'compose'
+        ) {
+            const keys = new Set<string>()
+            for (const argument of node.arguments) {
+                const operand = result.valueOf(
+                    ts.isSpreadElement(argument)
+                        ? argument.expression
+                        : argument
+                )
+                for (const origin of operand.facts.origins)
+                    if (origin.startsWith('h:')) keys.add(origin.slice(2))
+            }
+            composeOrigins.push({
+                range: [node.getStart(sourceFile), node.end],
+                keys: [...keys].sort(),
+            })
+        }
+        ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+    composeOrigins.sort((left, right) => left.range[0] - right.range[0])
+    return {
+        diagnostics: result.diagnostics.map((item) => [
+            item.code,
+            item.node.getStart(sourceFile),
+            item.ownershipPath,
+        ]),
+        composeOrigins,
+    }
+}
+
+const ORDER_SOURCES = {
+    // A value that is first an Object, then widened to Any by a later
+    // assignment: no provisional TX1504.
+    widening:
+        'declare const s: any, h: any, tx: any;\nlet v = { a: 1 };\nfunction later() { v = h; }\nexport const r = tx.props(v);\n',
+    // A FromParam identity widened by a second return.
+    identity:
+        'declare const s: any, h: any, tx: any;\nfunction f(x, on) { if (on) return x; return [x]; }\nexport const r = tx.props(f(s, true));\n',
+    // A covering taint replacing a narrower one, then a spread call.
+    taints: 'declare const s: any, h: any, tx: any, clsx: any;\nfunction g(o) { clsx(o.a); clsx(o); }\nfunction third(a, b, c) { return c; }\ng({ a: s.a });\nexport const x = clsx(third(...[], s.b));\n',
+    // An ordered spread whose source is computed after its use.
+    spreadOrder:
+        'declare const s: any, h: any, tx: any, clsx: any;\nexport const x = (on) => clsx(({ flex: s.a, ...overwrite }).flex);\nexport const r = (on) => tx.compose(on && ({ flex: h, ...overwrite }).flex, s.b);\nconst overwrite = { flex: "px-2" };\n',
+    // Spreads of computed None, an uninitialized local and an ambient value.
+    noWrites:
+        'declare const s: any, h: any, tx: any, clsx: any, amb: any;\nconst empty = null;\nlet unset;\nexport const x = clsx(({ flex: s.a, ...empty }).flex);\nexport const y = clsx(({ flex: s.a, ...unset }).flex);\nexport const z = clsx(({ flex: s.a, ...amb }).flex);\nexport const r = (on) => tx.compose(on && ({ flex: h, ...empty }).flex);\n',
+    // Review 4: nested optional reads, bare returns, template-backed writes.
+    review4:
+        'declare const s: any, h: any, tx: any, clsx: any;\nexport const n = (on) => { const next = (on ? { box: { flex: "px-2" } } : null)?.box; return clsx(({ flex: s.a, ...next }).flex); };\nfunction overwrite(on) { if (on) return { flex: "px-2" }; return; }\nexport const b = clsx(({ flex: s.a, ...overwrite(false) }).flex);\ns.extra = h;\nexport const w = clsx(s.extra);\nexport const f1 = (on) => tx.compose(({ flex: h, ...(on ? { box: { flex: undefined } } : null)?.box }).flex);\nexport const f2 = (on) => tx.compose(({ flex: h, ...overwrite(on) }).flex);\nexport const f3 = (on) => tx.compose(on && s.extra);\n',
+    // Review 5: array index writes and call mutation.
+    review5:
+        'declare const s: any, h: any, tx: any, clsx: any;\nconst a = [];\na[0] = s.a;\nexport const x = clsx(a[0]);\nconst list = [];\nlist.push(h);\nexport const y = clsx(list);\nexport const r = (on) => tx.compose(on && a[0]);\n',
+    // Review 6: effective method definitions and mutation eligibility.
+    review6:
+        'declare const s: any, h: any, tx: any, clsx: any, inspect: any;\nconst helper = { pick(x) { return "px-2"; }, pick: (x) => x };\nexport const a = clsx(helper.pick(s.a));\nconst label = "px-2";\ninspect(label, h);\nexport const b = clsx(label);\nfunction addTo(x) { inspect(x, h); return x; }\nexport const c = clsx(addTo("px-2"));\nexport const d = clsx(addTo([]));\n',
+    // Review 7: deferred parameter writes, string characters, reassignment.
+    review7:
+        'declare const s: any, h: any, tx: any, clsx: any, inspect: any;\nfunction put(x) { x[0] = s.a; return x; }\nexport const a = clsx(put([])[0]);\nfunction field(x) { x.flex = s.a; return x.flex; }\nexport const b = clsx(field({ flex: "px-2" }));\nfunction show(x) { inspect(x, s.a); return clsx(x); }\nexport const c = show("px-2");\nexport const d = show([]);\nexport const e = clsx(field("px-2"));\nfunction pick(x) { return "px-2"; }\n({ pick } = { pick: (x) => x });\nexport const f = clsx(pick(s.a));\nexport const r = (on) => tx.compose(on && put([])[0]);\n',
+    // Scoped review: delete-only parameters, member-path operands of
+    // unfollowed calls (Object.assign, a foreign delete).
+    scoped: 'declare const s: any, h: any, tx: any, clsx: any, foreign: any;\nfunction clear(x) { delete x.flex; return x; }\nexport const a = clsx(({ flex: s.a, ...clear({ flex: "px-2" }) }).flex);\nconst o = { box: { flex: "px-2" } };\nObject.assign(o.box, { flex: s.a });\nexport const b = clsx(o.box.flex);\nconst p = { box: { flex: "px-2" } };\nforeign(p.box);\nexport const c = clsx(({ flex: s.a, ...p.box }).flex);\nexport const r = (on) => tx.compose(on && ({ flex: h, ...clear({ flex: undefined }) }).flex);\n',
+    // Helpers through aliases feeding a dynamic compose.
+    compose:
+        'declare const s: any, h: any, tx: any;\nconst pick = (on) => (on ? s.a : h);\nconst alias = pick(true);\nexport const r = (on) => tx.compose(on && alias, pick(on));\n',
+}
+
+for (const [name, source] of Object.entries(ORDER_SOURCES))
+    test(`the fixed point does not depend on evaluation order: ${name}`, () => {
+        assert.deepEqual(direct(source, false), direct(source, true))
+    })
+
+test('a definite spread overwrite is exact under both orders', () => {
+    for (const reverse of [false, true]) {
+        const result = direct(ORDER_SOURCES.spreadOrder, reverse)
+        assert.deepEqual(result.diagnostics, [], String(reverse))
+        assert.deepEqual(
+            result.composeOrigins.map((item) => item.keys),
+            [['s.b']],
+            String(reverse)
+        )
+    }
+})
+
+test('spreads that may write nothing keep the earlier field under both orders', () => {
+    for (const reverse of [false, true]) {
+        const result = direct(ORDER_SOURCES.noWrites, reverse)
+        assert.equal(
+            result.diagnostics.filter(([code]) => code === 'TX1502').length,
+            3,
+            `${reverse} ${JSON.stringify(result.diagnostics)}`
+        )
+        assert.deepEqual(
+            result.composeOrigins.map((item) => item.keys),
+            [['h']],
+            String(reverse)
+        )
+    }
+})
+
+test('nested optional reads, bare returns and template writes keep provenance under both orders', () => {
+    for (const reverse of [false, true]) {
+        const result = direct(ORDER_SOURCES.review4, reverse)
+        assert.equal(
+            result.diagnostics.filter(([code]) => code === 'TX1502').length,
+            3,
+            `${reverse} ${JSON.stringify(result.diagnostics)}`
+        )
+        assert.deepEqual(
+            result.composeOrigins.map((item) => item.keys),
+            [['h'], ['h'], ['h']],
+            String(reverse)
+        )
+    }
+})
+
+test('array index writes and call mutation keep provenance under both orders', () => {
+    for (const reverse of [false, true]) {
+        const result = direct(ORDER_SOURCES.review5, reverse)
+        assert.equal(
+            result.diagnostics.filter(([code]) => code === 'TX1502').length,
+            2,
+            `${reverse} ${JSON.stringify(result.diagnostics)}`
+        )
+        assert.deepEqual(
+            result.composeOrigins.map((item) => item.keys),
+            [['s.a']],
+            String(reverse)
+        )
+    }
+})
+
+test('effective methods and mutation eligibility are order independent', () => {
+    const lines = (result: ReturnType<typeof direct>) =>
+        result.diagnostics
+            .filter(([code]) => code === 'TX1502')
+            .map(
+                ([, start]) =>
+                    ORDER_SOURCES.review6.slice(0, start as number).split('\n')
+                        .length
+            )
+    for (const reverse of [false, true]) {
+        // `helper.pick` is the identity (line 3). `addTo` writes into its
+        // parameter through an unknown call, so its parameter is opaque
+        // (mutation is out of scope, G): both `addTo` calls report (8, 9).
+        assert.deepEqual(
+            lines(direct(ORDER_SOURCES.review6, reverse)),
+            [3, 8, 9],
+            String(reverse)
+        )
+    }
+})
+
+test('deferred parameter writes are instantiated at call sites under both orders', () => {
+    const lines = (result: ReturnType<typeof direct>) =>
+        result.diagnostics
+            .filter(([code]) => code === 'TX1502')
+            .map(
+                ([, start]) =>
+                    ORDER_SOURCES.review7.slice(0, start as number).split('\n')
+                        .length
+            )
+    for (const reverse of [false, true]) {
+        const result = direct(ORDER_SOURCES.review7, reverse)
+        // A written parameter is opaque inside its function (mutation is
+        // out of scope, G): put([])[0] (3), field({...}) (5), the sink in
+        // show's own body (6), field("px-2") conservatively (9), and pick
+        // after its reassignment (12).
+        assert.deepEqual(lines(result), [3, 5, 6, 9, 12], String(reverse))
+        assert.deepEqual(
+            result.composeOrigins.map((item) => item.keys),
+            [['s.a']],
+            String(reverse)
+        )
+    }
+})
+
+test('conservative mutation covers delete-only parameters and member-path operands under both orders', () => {
+    const lines = (result: ReturnType<typeof direct>) =>
+        result.diagnostics
+            .filter(([code]) => code === 'TX1502')
+            .map(
+                ([, start]) =>
+                    ORDER_SOURCES.scoped.slice(0, start as number).split('\n')
+                        .length
+            )
+    for (const reverse of [false, true]) {
+        const result = direct(ORDER_SOURCES.scoped, reverse)
+        assert.deepEqual(lines(result), [3, 6, 9], String(reverse))
+        assert.deepEqual(
+            result.composeOrigins.map((item) => item.keys),
+            [['h']],
+            String(reverse)
+        )
+    }
+})
+
+test('order witnesses report what the design requires', () => {
+    assert.deepEqual(direct(ORDER_SOURCES.widening, false).diagnostics, [])
+    assert.deepEqual(direct(ORDER_SOURCES.identity, false).diagnostics, [])
+    const taints = direct(ORDER_SOURCES.taints, false).diagnostics
+    assert.equal(
+        taints.filter(([code]) => code === 'TX1502').length >= 2,
+        true,
+        JSON.stringify(taints)
+    )
+    assert.deepEqual(direct(ORDER_SOURCES.compose, false).composeOrigins, [
+        {
+            range: [
+                ORDER_SOURCES.compose.indexOf('tx.compose('),
+                ORDER_SOURCES.compose.indexOf(', pick(on))') + 11,
+            ],
+            keys: ['h', 's.a'],
+        },
+    ])
+})
+
+const PANEL =
+    'import { tx } from "../tx-facade";\nconst rootStyle = tx.style({ display: "flex" });\nconst iconStyle = tx.style({ color: "text-white" });\nconst panel = tx.slotRecipe({ slots: ["root", "icon"], base: { root: rootStyle, icon: iconStyle }, variants: {} });\n'
+
+test('a slot-recipe result is an object of slot handles', async (t) => {
+    const legal = await diagnostics(t, {
+        'src/A.tsx': `${PANEL}const rootOf = (selection) => panel(selection).root;\nexport const A = () => <div {...tx.props(rootOf({}), panel({}).icon)} />;\n`,
+    })
+    assert.deepEqual(legal, [])
+    for (const body of [
+        'export const A = () => <div {...tx.props(panel({}))} />;\n',
+        'const id = (x) => x;\nexport const A = () => <div {...tx.props(id(panel({})))} />;\n',
+    ]) {
+        const codes = await diagnostics(t, { 'src/A.tsx': PANEL + body })
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1504')),
+            `${body}\n${codes.join('\n')}`
+        )
+    }
+    const raw = await diagnostics(t, {
+        'src/A.tsx': `${PANEL}const rootOf = (selection) => panel(selection).root;\nexport const A = () => <div className={rootOf({})} />;\n`,
+    })
+    assert.ok(
+        raw.some((code) => code.startsWith('TX1502')),
+        raw.join('\n')
+    )
+})
+
+// --- Implementation review witnesses -------------------------------------
+
+const REVIEW_RAW: Record<string, Record<string, string>> = {
+    'computed key from a parameter': module(
+        'import clsx from "clsx";\nfunction get(k) { return { [k]: s.active }.flex; }\nexport const A = () => <div className={clsx(get("flex"))} />;\n'
+    ),
+    'unknown computed key over a known field': module(
+        'import clsx from "clsx";\nimport { getKey } from "keys";\nexport const A = () => <div className={clsx({ flex: "px-2", [getKey()]: s.active }.flex)} />;\n'
+    ),
+    'computed destructuring': module(
+        'export const A = ({ k }) => { const { [k]: v } = { flex: s.active }; return <div className={v} />; };\n'
+    ),
+    'spread of unknown keys over a known field': module(
+        'import { getKey } from "keys";\nconst withStyle = { [getKey()]: s.active };\nexport const A = () => { const q = { flex: "px-2", ...withStyle }; return <div className={q.flex} />; };\n'
+    ),
+    'wrapped closure that escapes': module(
+        'import clsx from "clsx";\nfunction outer(x) { const inner = (() => clsx(x)); return inner; }\nexport const A = () => outer(s.active);\n'
+    ),
+    'called object method': module(
+        'import clsx from "clsx";\nfunction outer(x) { const o = { m() { return clsx(x); } }; return o.m(); }\nexport const A = () => outer(s.active);\n'
+    ),
+    'object with methods that escapes': module(
+        'import clsx from "clsx";\nfunction outer(x) { const o = { m() { return clsx(x); } }; return o; }\nexport const A = () => outer(s.active);\n'
+    ),
+    'shadowed undefined parameter': module(
+        'import clsx from "clsx";\nfunction id(undefined) { return undefined; }\nexport const A = () => <div className={clsx(id(s.active))} />;\n'
+    ),
+    'import alias named undefined': {
+        'src/styles.ts': SHEET,
+        'src/A.tsx':
+            'import { s as undefined } from "./styles";\nexport const A = () => <div className={undefined.active} />;\n',
+    },
+    'imported array': {
+        'src/styles.ts': `${SHEET}export const group = { list: [s.active, s.idle], one: tx.compose(s.base) };\n`,
+        'src/A.tsx':
+            'import { group } from "./styles";\nexport const A = () => <div className={group.list[0]} />;\n',
+    },
+}
+
+for (const [name, files] of Object.entries(REVIEW_RAW))
+    test(`raw boundary (review): ${name}`, async (t) => {
+        const codes = await diagnostics(t, files)
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            codes.join('\n') || 'no diagnostics'
+        )
+    })
+
+const REVIEW_LEGAL: Record<string, Record<string, string>> = {
+    'known final overwrite after an unknown key': module(
+        'import { getKey } from "keys";\nexport const A = () => <div className={{ [getKey()]: s.active, flex: "px-2" }.flex} />;\n'
+    ),
+    'raw field beside a spread of known fields': module(
+        'export const A = () => <div className={{ label: "px-2", ...{ style: s.active } }.label} />;\n'
+    ),
+    'wrapped closure that is never called': module(
+        'import clsx from "clsx";\nfunction outer(x) { const inner = (() => clsx(x)); return "px-2"; }\nexport const A = () => <div className={outer(s.active)} />;\n'
+    ),
+    'unused object method': module(
+        'import clsx from "clsx";\nfunction outer(x) { const o = { m() { return clsx(x); } }; return "px-2"; }\nexport const A = () => <div className={outer(s.active)} />;\n'
+    ),
+    'unbound undefined': module(
+        'export const A = () => <div className={undefined} {...tx.props(s.base, undefined)} />;\n'
+    ),
+    'imported array as operands': {
+        'src/styles.ts': `${SHEET}export const group = { list: [s.active, s.idle], one: tx.compose(s.base) };\n`,
+        'src/A.tsx':
+            'import { tx } from "../tx-facade";\nimport { group } from "./styles";\nexport const A = ({ on }) => <div {...tx.props(group.list[0], on && group.list[1], ...group.list)} />;\n',
+    },
+    'mixed container consumed statically and read raw': module(
+        'const item = { label: "underline", style: s.active };\nexport const folded = tx.props(item.style);\nexport const label = () => item.label;\nexport const A = () => <div className={item.label} />;\n'
+    ),
+    'alias with a static demand used as a value': module(
+        'const alias = s.active;\nexport const warm = tx.compose(alias);\nexport const A = ({ C }) => <C xstyle={alias} />;\n'
+    ),
+}
+
+for (const [name, files] of Object.entries(REVIEW_LEGAL))
+    test(`legal composition (review): ${name}`, async (t) => {
+        assert.deepEqual(await diagnostics(t, files), [])
+    })
+
+test('ownership paths name every alias, call, parameter and the consumer', async (t) => {
+    const helper = await diagnostics(
+        t,
+        module(
+            'const st = s.active;\nfunction wrap(x) { return x; }\nexport const A = () => <div className={wrap(st)} />;\n'
+        )
+    )
+    assert.match(helper.join('\n'), /TX1502/u)
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        ...module(
+            'const st = s.active;\nfunction wrap(x) { return x; }\nfunction raw(y) { return <div className={y} />; }\nexport const A = () => <div className={wrap(st)} />;\nexport const B = () => raw(st);\n'
+        ),
+    })
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: path.join(root, 'src/A.tsx'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    const diagnostic = result.diagnostics.find((item) => item.code === 'TX1502')
+    assert.deepEqual(diagnostic?.ownershipPath, [
+        's.active',
+        'st',
+        'parameter x',
+        'wrap()',
+        'jsx:className',
+    ])
+})
+
+test('a call-site path continues into the function to its consumer', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        ...module(
+            'const st = s.active;\nfunction raw(y) { return <div className={y} />; }\nexport const B = () => raw(st);\n'
+        ),
+    })
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: path.join(root, 'src/A.tsx'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    assert.deepEqual(
+        result.diagnostics.find((item) => item.code === 'TX1502')
+            ?.ownershipPath,
+        ['s.active', 'st', 'raw()', 'parameter y', 'jsx:className']
+    )
+})
+
+test('an alias keeps ordinary source ownership, with or without a static demand', async (t) => {
+    for (const warm of ['', 'export const warm = tx.compose(alias);\n']) {
+        const root = await temporaryWorkspace(t, {
+            'tx-facade.ts': 'export const tx = {} as any;\n',
+            ...module(
+                `const alias = s.active;\n${warm}export const view = (on) => tx.compose(on && alias);\n`
+            ),
+        })
+        const result = await createTypeScriptFrontend().analyzeModule({
+            fileName: path.join(root, 'src/A.tsx'),
+            entryId: 'app',
+            txModule: '../tx-facade',
+        })
+        assert.deepEqual(result.diagnostics, [], warm)
+        const alias = result.ownership.find(
+            (record) => record.symbolName === 'alias'
+        )
+        assert.notEqual(alias?.class, 'TX_EXCLUSIVE', warm)
+        const aliasStart = result.source.indexOf('const alias')
+        assert.equal(
+            result.ownedSpans.some(
+                (span) =>
+                    span.startByte <= aliasStart && aliasStart < span.endByte
+            ),
+            false,
+            warm
+        )
+    }
+})
+
+test('an array nested in a resolved import is statically resolved and keyed by index', async (t) => {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        'src/styles.ts': `${SHEET}export const group = { list: [s.active, s.idle], one: tx.compose(s.base) };\n`,
+        'src/A.tsx':
+            'import { tx } from "../tx-facade";\nimport { group } from "./styles";\nexport const view = (on) => tx.compose(on && group.list[1]);\n',
+    })
+    const graph = await createTypeScriptFrontend().analyzeGraph(
+        [path.join(root, 'src/A.tsx')],
+        { entryId: 'app', txModule: '../tx-facade' }
+    )
+    const consumer = graph.modules.find((item) =>
+        item.fileName.endsWith('A.tsx')
+    )!
+    const group = consumer.importedStaticValues.group as {
+        kind: string
+        fields: readonly { key: string; value: { kind: string } }[]
+    }
+    assert.equal(group.kind, 'object')
+    assert.equal(
+        group.fields.find((field) => field.key === 'list')?.value.kind,
+        'array'
+    )
+})
+
+test('raw boundary (review 2): a conditional spread keeps the earlier field', async (t) => {
+    const codes = await diagnostics(
+        t,
+        module(
+            'import clsx from "clsx";\nconst pick = (on) => ({ flex: s.active, ...(on ? { flex: "px-2" } : {}) }).flex;\nexport const A = () => <div className={clsx(pick(false))} />;\n'
+        )
+    )
+    assert.ok(
+        codes.some((code) => code.startsWith('TX1502')),
+        codes.join('\n') || 'no diagnostics'
+    )
+})
+
+test('legal composition (review 2): an imported container overwrites its raw field exactly', async (t) => {
+    assert.deepEqual(
+        await diagnostics(t, {
+            'src/styles.ts': `${SHEET}export const group = { label: "px-2", style: s.active, one: tx.compose(s.base) };\n`,
+            'src/A.tsx':
+                'import clsx from "clsx";\nimport { s, group } from "./styles";\nexport const A = () => <div className={clsx(({ label: s.active, ...group }).label)} />;\n',
+        }),
+        []
+    )
+})
+
+async function firstPath(
+    t: Parameters<typeof temporaryWorkspace>[0],
+    body: string
+) {
+    const root = await temporaryWorkspace(t, {
+        'tx-facade.ts': 'export const tx = {} as any;\n',
+        ...module(body),
+    })
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: path.join(root, 'src/A.tsx'),
+        entryId: 'app',
+        txModule: '../tx-facade',
+    })
+    return result.diagnostics.find((item) => item.code === 'TX1502')
+        ?.ownershipPath
+}
+
+test('paths select the contribution that carries after substitution', async (t) => {
+    assert.deepEqual(
+        await firstPath(
+            t,
+            'function choose(x, on) { if (on) return x; return s.active; }\nexport const A = ({ on }) => <div className={choose("px-2", on)} />;\n'
+        ),
+        ['s.active', 'choose()', 'jsx:className']
+    )
+})
+
+test('paths follow the selected field of a container', async (t) => {
+    assert.deepEqual(
+        await firstPath(
+            t,
+            'const item = { label: "px-2", style: s.active };\nexport const A = () => <div className={item.style} />;\n'
+        ),
+        ['s.active', 'item', 'item.style', 'jsx:className']
+    )
+})
+
+for (const alternative of [
+    'on ? { flex: "px-2" } : undefined',
+    'on ? { flex: "px-2" } : null',
+    'on ? { flex: "px-2" } : false',
+    'on && { flex: "px-2" }',
+])
+    test(`raw boundary (review 3): a spread of \`${alternative}\` may write nothing`, async (t) => {
+        const codes = await diagnostics(
+            t,
+            module(
+                `import clsx from "clsx";\nexport const A = ({ on }) => <div className={clsx(({ flex: s.active, ...(${alternative}) }).flex)} />;\n`
+            )
+        )
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            codes.join('\n') || 'no diagnostics'
+        )
+    })
+
+test('paths follow surviving writes, projected branches and rest parameters', async (t) => {
+    assert.deepEqual(
+        await firstPath(
+            t,
+            'const o = { style: s.active, ...{ style: s.idle } };\nexport const A = () => <div className={o.style} />;\n'
+        ),
+        ['s.idle', 'o', 'o.style', 'jsx:className']
+    )
+    assert.deepEqual(
+        await firstPath(
+            t,
+            'export const A = ({ on }) => { const o = on ? { a: s.active, b: "x" } : { a: "y", b: s.idle }; return <div className={o.b} />; };\n'
+        ),
+        ['s.idle', 'o', 'o.b', 'jsx:className']
+    )
+    assert.deepEqual(
+        await firstPath(
+            t,
+            'function last(first, ...rest) { return rest[0]; }\nexport const A = () => <div className={last("x", s.active)} />;\n'
+        ),
+        ['s.active', 'parameter rest', 'rest[0]', 'last()', 'jsx:className']
+    )
+})
+
+test('raw boundary (self-review): visible property writes and out-of-range reads', async (t) => {
+    for (const body of [
+        'import clsx from "clsx";\nexport const A = () => { const o = { flex: "px-2" }; o.flex = s.active; return <div className={clsx(({ flex: s.idle, ...o }).flex)} />; };\n',
+        'import clsx from "clsx";\nexport const A = () => <div className={clsx(({ flex: s.active, ...[][0] }).flex)} />;\n',
+    ]) {
+        const codes = await diagnostics(t, module(body))
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            `${body}\n${codes.join('\n') || 'no diagnostics'}`
+        )
+    }
+})
+
+test('raw boundary (review 4): writes into a producer sheet and an imported group', async (t) => {
+    for (const files of [
+        module(
+            'import clsx from "clsx";\nconst h = tx.style({ color: "text-black" });\ns.extra = h;\nexport const A = () => <div className={clsx(s.extra)} />;\n'
+        ),
+        {
+            'src/styles.ts': `${SHEET}export const group = { label: "px-2", one: tx.compose(s.base) };\n`,
+            'src/A.tsx':
+                'import clsx from "clsx";\nimport { s, group } from "./styles";\ngroup.label = s.active;\nexport const A = () => <div className={clsx(group.label)} />;\n',
+        },
+    ]) {
+        const codes = await diagnostics(t, files)
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            codes.join('\n') || 'no diagnostics'
+        )
+    }
+})
+
+test('a call-site path names the aliases inside the callee', async (t) => {
+    assert.deepEqual(
+        await firstPath(
+            t,
+            'import clsx from "clsx";\nfunction raw(x) { const y = x; return clsx(y); }\nexport const A = () => raw(s.active);\n'
+        ),
+        ['s.active', 'raw()', 'parameter x', 'y', 'call:clsx']
+    )
+})
+
+test('raw boundary (self-review 2): deletes, getters and className writes', async (t) => {
+    for (const body of [
+        'import clsx from "clsx";\nexport const A = () => { const o = { flex: "px-2" }; delete o.flex; return <div className={clsx(({ flex: s.active, ...o }).flex)} />; };\n',
+        'import clsx from "clsx";\nconst o = { get flex() { return s.active; } };\nexport const A = () => <div className={clsx(o.flex)} />;\n',
+        'import clsx from "clsx";\nconst o = { get flex() { return s.active; } };\nexport const A = () => <div className={clsx(({ flex: "px-2", ...o }).flex)} />;\n',
+        'export function paint(element) { element.className = s.active; }\n',
+        'export function props() { const p = {}; p["class"] = s.active; return p; }\n',
+    ]) {
+        const codes = await diagnostics(t, module(body))
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            `${body}\n${codes.join('\n') || 'no diagnostics'}`
+        )
+    }
+    assert.deepEqual(
+        await diagnostics(
+            t,
+            module(
+                'export function paint(element) { element.className = tx.className(s.active); }\nconst o = { get flex() { return "px-2"; } };\nexport const A = () => <div className={o.flex} />;\n'
+            )
+        ),
+        []
+    )
+})
+
+test('raw boundary (review 5): indexed writes, accessor pairs, wrapped keys and mutation', async (t) => {
+    for (const body of [
+        'import clsx from "clsx";\nconst a = [];\na[0] = s.active;\nexport const A = () => <div className={clsx(a[0])} />;\n',
+        'import clsx from "clsx";\nconst o = { get flex() { return s.active; }, set flex(value) {} };\nexport const A = () => <div className={clsx(o.flex)} />;\n',
+        'import clsx from "clsx";\nconst o = { set flex(value) {}, get flex() { return s.active; } };\nexport const A = () => <div className={clsx(o.flex)} />;\n',
+        'export function paint(element) { element[("className" as const)] = s.active; }\n',
+        'export function paint(element) { element[("class")] = s.active; }\n',
+        'import clsx from "clsx";\nexport const A = () => { const list = []; list.push(s.active); return <div className={clsx(list)} />; };\n',
+        'import clsx from "clsx";\nexport const A = () => { const o = { flex: "px-2" }; Object.assign(o, { flex: s.active }); return <div className={clsx(({ flex: s.idle, ...o }).flex)} />; };\n',
+    ]) {
+        const codes = await diagnostics(t, module(body))
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            `${body}\n${codes.join('\n') || 'no diagnostics'}`
+        )
+    }
+    assert.deepEqual(
+        await diagnostics(
+            t,
+            module(
+                'import clsx from "clsx";\nconst o = { flex: s.active, set flex(value) {} };\nexport const A = () => <div className={clsx(o.flex)} />;\nexport function paint(element) { element[("className" as const)] = tx.className(s.active); }\n'
+            )
+        ),
+        []
+    )
+})
+
+test('legal composition (review 6): unknown calls never mutate primitives', async (t) => {
+    assert.deepEqual(
+        await diagnostics(
+            t,
+            module(
+                'import clsx from "clsx";\nimport { inspect } from "inspect";\nexport const A = () => { const label = "px-2"; inspect(label, s.active); const cls = tx.className(s.base); inspect(cls, s.idle); const joined = `${label} p-4`; inspect(joined, s.active); return <div className={clsx(label, cls, joined)} />; };\nconst helper = { pick: (x) => x, pick(x) { return "px-2"; } };\nexport const C = () => <div className={helper.pick(s.active)} />;\n'
+            )
+        ),
+        []
+    )
+})
+
+test('raw boundary (review 6): reference mutation and effective methods', async (t) => {
+    for (const body of [
+        'import clsx from "clsx";\nimport { inspect } from "inspect";\nfunction addTo(x) { inspect(x, s.active); return x; }\nexport const A = () => <div className={clsx(addTo([]))} />;\n',
+        'import clsx from "clsx";\nconst helper = { pick(x) { return "px-2"; }, pick: (x) => x };\nexport const A = () => <div className={clsx(helper.pick(s.active))} />;\n',
+        'import clsx from "clsx";\nconst helper = { pick(x) { return "px-2"; }, ...{ pick: (x) => x } };\nexport const A = () => <div className={clsx(helper.pick(s.active))} />;\n',
+        'import clsx from "clsx";\nexport const A = ({ on }) => { const helper = { pick(x) { return "px-2"; }, ...(on ? { pick: (x) => x } : {}) }; return <div className={clsx(helper.pick(s.active))} />; };\n',
+    ]) {
+        const codes = await diagnostics(t, module(body))
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            `${body}\n${codes.join('\n') || 'no diagnostics'}`
+        )
+    }
+})
+
+test('raw boundary (review 7): string characters and reassignment through destructuring', async (t) => {
+    for (const body of [
+        'import clsx from "clsx";\nexport const A = () => <div className={clsx([...`${s.active.__txClassName}`])} />;\n',
+        'import clsx from "clsx";\nfunction pick(x) { return "px-2"; }\n({ pick } = { pick: (x) => x });\nexport const A = () => <div className={clsx(pick(s.active))} />;\n',
+        'import clsx from "clsx";\nfunction pick(x) { return "px-2"; }\n[pick] = [(x) => x];\nexport const A = () => <div className={clsx(pick(s.active))} />;\n',
+    ]) {
+        const codes = await diagnostics(t, module(body))
+        assert.ok(
+            codes.some((code) => code.startsWith('TX1502')),
+            `${body}\n${codes.join('\n') || 'no diagnostics'}`
+        )
+    }
+})

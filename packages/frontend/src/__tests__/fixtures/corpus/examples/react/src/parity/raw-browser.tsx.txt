@@ -1,0 +1,5 @@
+import '../../.validation/pixel-parity/raw.css'
+import { mountParityBrowser } from './client-runtime.js'
+import { RawParityScenario } from './raw.js'
+
+mountParityBrowser(RawParityScenario)

@@ -1,0 +1,232 @@
+#!/usr/bin/env node
+// Builds the parity sites in a process of their own. Three Vite builds and
+// two SSR loads raise the builder's heap to about 2 GB and leave about 0.5 GB
+// behind; the browser-driving process must not carry that heap, because on a
+// machine that swaps its garbage collection stalls Playwright's calls. The
+// parent runs this module and reads the sites from the JSON it writes.
+import { spawnSync } from 'node:child_process'
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    writeFileSync,
+} from 'node:fs'
+import path from 'node:path'
+import tailwindX from '@tailwind-x/core/vite'
+import { build, createServer as createViteServer } from 'vite'
+import { createExampleConfig } from '../../tx.config.shared.mjs'
+import {
+    assertContained,
+    cssEvidence,
+    findNamedFile,
+    parityPaths,
+} from './sites.mjs'
+
+const { root, evidenceRoot, sitesRoot, canonicalRawCss, rawSourceCss } =
+    parityPaths
+const tailwindCli = path.join(root, 'node_modules', '.bin', 'tailwindcss')
+
+export function buildRawCss(input = rawSourceCss, output = canonicalRawCss) {
+    if (!existsSync(tailwindCli)) {
+        throw new Error(`@tailwindcss/cli bin not found at ${tailwindCli}`)
+    }
+    mkdirSync(path.dirname(output), { recursive: true })
+    const result = spawnSync(
+        tailwindCli,
+        [
+            '--input',
+            input,
+            '--output',
+            output,
+            '--content',
+            'src/parity/raw.tsx',
+        ],
+        { cwd: root, encoding: 'utf8' }
+    )
+    if (result.error) throw result.error
+    if (result.status !== 0) {
+        throw new Error(
+            `raw Tailwind build failed with exit ${result.status}: ${result.stderr || result.stdout}`
+        )
+    }
+    return output
+}
+
+async function buildTxSite(label, config) {
+    const outDir = path.join(sitesRoot, label)
+    await build({
+        root,
+        base: './',
+        logLevel: 'warn',
+        plugins: tailwindX({ root, config }),
+        build: {
+            outDir,
+            emptyOutDir: true,
+            sourcemap: false,
+            rollupOptions: {
+                input: {
+                    app: path.join(root, 'src', 'parity', 'tx-app.html'),
+                    admin: path.join(root, 'src', 'parity', 'tx-admin.html'),
+                },
+            },
+        },
+    })
+    const site = {
+        root: outDir,
+        appHtml: findNamedFile(outDir, 'tx-app.html'),
+        adminHtml: findNamedFile(outDir, 'tx-admin.html'),
+    }
+    return {
+        ...site,
+        cssByEntry: {
+            app: cssEvidence(outDir, site.appHtml),
+            admin: cssEvidence(outDir, site.adminHtml),
+        },
+    }
+}
+
+async function buildRawSite(label, cssFile = canonicalRawCss) {
+    const outDir = path.join(sitesRoot, label)
+    const replaceCanonical =
+        path.resolve(cssFile) !== path.resolve(canonicalRawCss)
+    const prior = replaceCanonical ? readFileSync(canonicalRawCss) : null
+    if (replaceCanonical) copyFileSync(cssFile, canonicalRawCss)
+    try {
+        await build({
+            root,
+            base: './',
+            logLevel: 'warn',
+            build: {
+                outDir,
+                emptyOutDir: true,
+                sourcemap: false,
+                rollupOptions: {
+                    input: {
+                        raw: path.join(root, 'src', 'parity', 'raw.html'),
+                    },
+                },
+            },
+        })
+    } finally {
+        if (prior) writeFileSync(canonicalRawCss, prior)
+    }
+    return { root: outDir, rawHtml: findNamedFile(outDir, 'raw.html') }
+}
+
+async function loadSsrModule({ config, moduleId }) {
+    const plugins = config === null ? [] : tailwindX({ root, config })
+    const server = await createViteServer({
+        root,
+        appType: 'custom',
+        logLevel: 'error',
+        plugins,
+        server: { middlewareMode: true, hmr: false },
+    })
+    try {
+        return await server.ssrLoadModule(moduleId)
+    } finally {
+        await server.close()
+    }
+}
+
+function writeHydrationPage(site, sourceHtml, markup) {
+    const source = readFileSync(sourceHtml, 'utf8')
+    const marker = '<div id="root"></div>'
+    if (!source.includes(marker)) {
+        throw new Error(`Hydration root marker missing from ${sourceHtml}`)
+    }
+    const target = path.join(path.dirname(sourceHtml), 'hydration-app.html')
+    writeFileSync(
+        target,
+        source.replace(marker, `<div id="root">${markup}</div>`)
+    )
+    assertContained(site.root, target)
+    return target
+}
+
+async function loadScenarioRegistry() {
+    const module = await loadSsrModule({
+        config: null,
+        moduleId: '/src/parity/scenarios.ts',
+    })
+    if (
+        !Array.isArray(module.parityScenarios) ||
+        module.parityScenarios.length === 0
+    ) {
+        throw new Error('Parity scenario registry is empty')
+    }
+    return module.parityScenarios
+}
+
+export async function buildParitySites() {
+    mkdirSync(sitesRoot, { recursive: true })
+    buildRawCss()
+
+    const raw = await buildRawSite('raw')
+    const devConfig = createExampleConfig({
+        outputSuffix: '.parity-dev',
+        build: { minify: false },
+        typegen: { documentation: false },
+    })
+    const dev = await buildTxSite('dev', devConfig)
+    const prod = await buildTxSite('prod', path.join(root, 'tx.config.ts'))
+
+    const scenarios = await loadScenarioRegistry()
+    const rawServer = await loadSsrModule({
+        config: null,
+        moduleId: '/src/parity/raw-server.tsx',
+    })
+    const txServer = await loadSsrModule({
+        config: path.join(root, 'tx.config.ts'),
+        moduleId: '/src/parity/tx-app-server.tsx',
+    })
+    const hydrationScenario = scenarios.find(
+        (item) => item.id === 'hydration-app'
+    )
+    if (!hydrationScenario) throw new Error('hydration-app scenario is missing')
+    const rawMarkup = rawServer.renderScenario(
+        hydrationScenario.id,
+        hydrationScenario.mode
+    )
+    const txMarkup = txServer.renderScenario(
+        hydrationScenario.id,
+        hydrationScenario.mode
+    )
+    raw.hydrationHtml = writeHydrationPage(raw, raw.rawHtml, rawMarkup)
+    prod.hydrationHtml = writeHydrationPage(prod, prod.appHtml, txMarkup)
+    dev.hydrationHtml = writeHydrationPage(dev, dev.appHtml, txMarkup)
+
+    return { scenarios, sites: { raw, prod, dev } }
+}
+
+export function buildMutationRawSite() {
+    const mutationDir = path.join(evidenceRoot, 'mutation')
+    mkdirSync(mutationDir, { recursive: true })
+    const copiedSource = path.join(mutationDir, 'app.css')
+    copyFileSync(rawSourceCss, copiedSource)
+    const source = readFileSync(copiedSource, 'utf8')
+    const mutated = source.replace(
+        '--color-accent: oklch(0.65 0.2 250);',
+        '--color-accent: #ff0000;'
+    )
+    if (mutated === source) {
+        throw new Error('Mutation target --color-accent was not found')
+    }
+    writeFileSync(copiedSource, mutated)
+    const outputCss = path.join(mutationDir, 'raw.css')
+    buildRawCss(copiedSource, outputCss)
+    return buildRawSite('mutation', outputCss)
+}
+
+const output = process.argv[2]
+if (!output) throw new Error('usage: build.mjs <output.json>')
+const built = await buildParitySites()
+const mutation = await buildMutationRawSite()
+writeFileSync(
+    output,
+    JSON.stringify({
+        scenarios: built.scenarios,
+        sites: { ...built.sites, mutation },
+    })
+)

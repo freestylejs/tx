@@ -1,0 +1,50 @@
+{
+    "name": "@tailwind-x/cli",
+    "version": "0.0.0",
+    "description": "Commands, reports and the TUI",
+    "license": "MIT",
+    "author": "freestyle",
+    "type": "module",
+    "sideEffects": false,
+    "private": true,
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/freestylejs/tx.git",
+        "directory": "packages/cli"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "@tailwind-x/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "ts:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@tailwind-x/model": "workspace:*",
+        "@tailwind-x/session": "workspace:*",
+        "commander": "15.1.0",
+        "oxc-parser": "0.158.0",
+        "oxc-transform": "0.158.0",
+        "postcss": "8.5.32"
+    },
+    "devDependencies": {
+        "@clack/prompts": "^1.9.0",
+        "@tailwind-x/testkit": "workspace:*",
+        "@types/react": "^19.3.0",
+        "ink": "^7.1.1",
+        "ink-testing-library": "^4.0.0",
+        "react": "^19.2.0",
+        "vite": "8.2.1"
+    }
+}

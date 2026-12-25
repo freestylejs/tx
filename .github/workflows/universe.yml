@@ -1,0 +1,60 @@
+name: Class universe
+
+# Offered = accepted (architecture §4.1) on every 4.x release a user can install: a Tailwind release the repository does not
+# pin yet can add a class, a variant or a value that TX's evidence misses. Daily, for changes of the evidence, and before
+# every release. A release that passed is added to packages/testkit/src/checked_tailwind.ts; until then every run checks it.
+on:
+    schedule:
+        - cron: '17 4 * * *'
+    workflow_dispatch:
+    workflow_call:
+    pull_request:
+        paths:
+            - packages/tailwind/src/**
+            - packages/testkit/edges/**
+            - packages/testkit/src/oracle/**
+            - packages/testkit/src/checked_tailwind.ts
+            - packages/session/src/__tests__/support/offers/**
+            - scripts/universe-*.mjs
+            - .github/workflows/universe.yml
+
+permissions: {}
+
+jobs:
+    versions:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        outputs:
+            versions: ${{ steps.versions.outputs.versions }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  package-manager-cache: false
+            - id: versions
+              run: echo "versions=$(node scripts/universe-versions.mjs)" >> "$GITHUB_OUTPUT"
+
+    universe:
+        needs: versions
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        permissions:
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                tailwind: ${{ fromJSON(needs.versions.outputs.versions) }}
+        env:
+            TAILWIND: ${{ matrix.tailwind }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - run: npm install --prefix "$RUNNER_TEMP/tailwind" --no-save --ignore-scripts --no-audit --no-fund "tailwindcss@$TAILWIND" "@tailwindcss/oxide@$TAILWIND"
+            - run: node scripts/universe-canary.mjs "$TAILWIND" "$RUNNER_TEMP/tailwind"

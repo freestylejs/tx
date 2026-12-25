@@ -1,0 +1,574 @@
+#!/usr/bin/env node
+// The dashboard as its users meet it: the production build served by
+// `vite preview`, driven in Chromium, then one source edit through the dev
+// server. Every check reads computed styles, so it fails if a token, theme,
+// override, variant, merge or runtime value stops reaching the page.
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
+import { chromium } from 'playwright'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const vite = path.join(root, 'node_modules/vite/bin/vite.js')
+
+const LIGHT = {
+    canvas: 'rgb(246, 247, 249)',
+    brand: 'rgb(49, 87, 224)',
+    rose: 'rgb(208, 49, 92)',
+    critical: 'oklch(0.577 0.245 27.325)',
+    caution: 'oklch(0.666 0.179 58.318)',
+}
+const DARK = {
+    canvas: 'rgb(11, 13, 18)',
+    brand: 'rgb(125, 152, 255)',
+    rose: 'rgb(255, 122, 156)',
+}
+
+function freePort() {
+    return new Promise((resolve, reject) => {
+        const server = createServer()
+        server.once('error', reject)
+        server.listen(0, '127.0.0.1', () => {
+            const { port } = server.address()
+            server.close(() => resolve(port))
+        })
+    })
+}
+
+function start(args) {
+    const child = spawn(process.execPath, [vite, ...args], {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    const ready = new Promise((resolve, reject) => {
+        const timer = setTimeout(
+            () =>
+                reject(new Error(`vite ${args[0]} did not start:\n${output}`)),
+            120_000
+        )
+        const read = (chunk) => {
+            output += chunk
+            // Vite colours its banner when CI is set; match the plain text.
+            if (/Local:/u.test(stripVTControlCharacters(output))) {
+                clearTimeout(timer)
+                resolve()
+            }
+        }
+        child.stdout.on('data', read)
+        child.stderr.on('data', read)
+        child.once('exit', (code) => {
+            clearTimeout(timer)
+            reject(new Error(`vite ${args[0]} exited ${code}:\n${output}`))
+        })
+    })
+    return { ready, stop: () => child.kill('SIGTERM'), output: () => output }
+}
+
+async function page(browser, url, options = {}) {
+    const tab = await browser.newPage({
+        viewport: { width: 1280, height: 900 },
+        ...options,
+    })
+    const errors = []
+    tab.on('pageerror', (error) => errors.push(String(error)))
+    tab.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+    })
+    await tab.goto(url, { waitUntil: 'networkidle' })
+    return { tab, errors }
+}
+
+const style = (tab, selector, property) =>
+    tab.$eval(
+        selector,
+        (element, name) => getComputedStyle(element)[name],
+        property
+    )
+
+/** Waits out transitions, then reads the settled value. */
+async function settled(tab, selector, property) {
+    await tab.waitForTimeout(400)
+    return style(tab, selector, property)
+}
+
+/**
+ * The first frame of the built page: the main bundle request is held, so the
+ * document has only its `<head>` snippet and stylesheet. Reads `<html>` once
+ * the stylesheet has loaded and the application has not run.
+ */
+async function firstFrame(browser, url, { scheme, stored, blocked = false }) {
+    const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        colorScheme: scheme,
+    })
+    const errors = []
+    let release
+    const held = new Promise((resolve) => {
+        release = resolve
+    })
+    await context.route('**/assets/*.js', async (route) => {
+        await held
+        await route.continue()
+    })
+    await context.addInitScript(
+        ({ stored, blocked }) => {
+            if (blocked) {
+                // What a browser that denies site data does to `localStorage`.
+                Object.defineProperty(window, 'localStorage', {
+                    get() {
+                        throw new DOMException('denied', 'SecurityError')
+                    },
+                })
+            } else if (stored) {
+                localStorage.setItem('tx-mode', stored)
+            }
+        },
+        { stored, blocked }
+    )
+    const tab = await context.newPage()
+    tab.on('pageerror', (error) => errors.push(String(error)))
+    tab.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+    })
+    await tab.goto(url, { waitUntil: 'commit' })
+    await tab.waitForFunction(() =>
+        [...document.querySelectorAll('link[rel=stylesheet]')].some(
+            (link) => link.sheet !== null
+        )
+    )
+    const frame = await tab.evaluate(() => ({
+        mode: document.documentElement.getAttribute('data-tx-mode'),
+        canvas: getComputedStyle(document.documentElement).backgroundColor,
+        colorScheme: getComputedStyle(document.documentElement).colorScheme,
+        rendered: document.getElementById('root').childElementCount,
+    }))
+    release()
+    await tab.waitForSelector('[data-testid=app-root]')
+    return { tab, context, errors, frame }
+}
+
+function checkBundle() {
+    const assets = path.join(root, 'dist/assets')
+    const files = readdirSync(assets)
+    const js = files
+        .filter((file) => file.endsWith('.js'))
+        .map((file) => readFileSync(path.join(assets, file), 'utf8'))
+        .join('\n')
+    const css = files
+        .filter((file) => file.endsWith('.css'))
+        .map((file) => readFileSync(path.join(assets, file), 'utf8'))
+    assert.equal(css.length, 1, 'one stylesheet')
+    // No compiler, facade or build evidence reaches the browser.
+    for (const marker of [
+        '__tx_unprepared__',
+        'createAuthoringTx',
+        'txManifest',
+        'tx.create(',
+    ])
+        assert.ok(!js.includes(marker), `bundle contains ${marker}`)
+    // The linked package's precompiled CSS is replaced by this app's build.
+    assert.ok(
+        !css[0].includes('tx-precompiled'),
+        'precompiled library CSS shipped'
+    )
+    assert.equal(
+        css[0].match(/::file-selector-button\{box-sizing/gu)?.length ?? 0,
+        1,
+        'preflight emitted once'
+    )
+}
+
+async function production(browser) {
+    const port = await freePort()
+    const server = start([
+        'preview',
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(port),
+        '--strictPort',
+    ])
+    await server.ready
+    const url = `http://127.0.0.1:${port}/`
+    const failures = []
+    try {
+        // Root theme modes: system follows the browser, explicit modes win.
+        for (const [scheme, expected] of [
+            ['light', LIGHT],
+            ['dark', DARK],
+        ]) {
+            const { tab, errors } = await page(browser, url, {
+                colorScheme: scheme,
+            })
+            assert.equal(
+                await style(
+                    tab,
+                    '[data-testid=app-root] > div',
+                    'backgroundColor'
+                ),
+                expected.canvas,
+                `${scheme} canvas`
+            )
+            const other = scheme === 'light' ? ['Dark', DARK] : ['Light', LIGHT]
+            await tab.getByRole('tab', { name: other[0] }).click()
+            assert.equal(
+                await settled(
+                    tab,
+                    '[data-testid=app-root] > div',
+                    'backgroundColor'
+                ),
+                other[1].canvas,
+                `${other[0]} under ${scheme}`
+            )
+            await tab.reload({ waitUntil: 'networkidle' })
+            assert.equal(
+                await style(
+                    tab,
+                    '[data-testid=app-root] > div',
+                    'backgroundColor'
+                ),
+                other[1].canvas,
+                'mode persists'
+            )
+            await tab.evaluate(() => localStorage.clear())
+            failures.push(...errors)
+            await tab.close()
+        }
+
+        // First paint without JavaScript: the document itself is themed, so
+        // the default mode's canvas and `color-scheme` show under both OS
+        // preferences before any script runs.
+        for (const [scheme, expected] of [
+            ['light', LIGHT],
+            ['dark', DARK],
+        ]) {
+            const bare = await page(browser, url, {
+                colorScheme: scheme,
+                javaScriptEnabled: false,
+            })
+            assert.deepEqual(
+                await bare.tab.evaluate(() => ({
+                    canvas: getComputedStyle(document.documentElement)
+                        .backgroundColor,
+                    colorScheme: getComputedStyle(document.documentElement)
+                        .colorScheme,
+                    rendered: document.getElementById('root').childElementCount,
+                })),
+                {
+                    canvas: expected.canvas,
+                    colorScheme: 'light dark',
+                    rendered: 0,
+                },
+                `${scheme} first paint without JavaScript`
+            )
+            failures.push(...bare.errors)
+            await bare.tab.close()
+        }
+
+        // A stored mode is on the first frame, before the bundle runs and
+        // whatever the OS prefers.
+        for (const [scheme, stored, expected] of [
+            ['light', 'dark', DARK],
+            ['dark', 'light', LIGHT],
+            ['light', 'system', LIGHT],
+            ['dark', 'system', DARK],
+        ]) {
+            const first = await firstFrame(browser, url, { scheme, stored })
+            assert.deepEqual(
+                first.frame,
+                {
+                    mode: stored,
+                    canvas: expected.canvas,
+                    colorScheme: stored === 'system' ? 'light dark' : stored,
+                    rendered: 0,
+                },
+                `stored ${stored} under ${scheme}: first frame`
+            )
+            failures.push(...first.errors)
+            await first.context.close()
+        }
+
+        // Storage that throws: the snippet does not, the default mode paints,
+        // and the switch still changes the page.
+        const blocked = await firstFrame(browser, url, {
+            scheme: 'light',
+            blocked: true,
+        })
+        assert.deepEqual(
+            blocked.frame,
+            {
+                mode: null,
+                canvas: LIGHT.canvas,
+                colorScheme: 'light dark',
+                rendered: 0,
+            },
+            'blocked storage: first frame'
+        )
+        await blocked.tab.getByRole('tab', { name: 'Dark' }).click()
+        assert.equal(
+            await settled(
+                blocked.tab,
+                '[data-testid=app-root] > div',
+                'backgroundColor'
+            ),
+            DARK.canvas,
+            'blocked storage: the switch applies'
+        )
+        failures.push(...blocked.errors)
+        await blocked.context.close()
+
+        const { tab, errors } = await page(browser, url, {
+            colorScheme: 'light',
+        })
+        // Navigation: the active item is styled from the recipe's `active` axis.
+        const active = await tab.$eval(
+            'nav [aria-current=page]',
+            (element) => element.textContent
+        )
+        assert.equal(active, 'Overview')
+        assert.equal(
+            await style(tab, 'nav [aria-current=page]', 'backgroundColor'),
+            'oklab(0.999994 0.0000455678 0.0000200868 / 0.1)'
+        )
+        assert.equal(
+            await style(
+                tab,
+                'nav button:not([aria-current])',
+                'backgroundColor'
+            ),
+            'rgba(0, 0, 0, 0)'
+        )
+
+        // Runtime values: meter widths and colors follow the data.
+        const meters = await tab.$$eval('[role=meter]', (elements) =>
+            elements.map((meter) => {
+                const fill = meter.firstElementChild
+                return {
+                    value: Number(meter.getAttribute('aria-valuenow')),
+                    ratio:
+                        fill.getBoundingClientRect().width /
+                        meter.getBoundingClientRect().width,
+                    color: getComputedStyle(fill).backgroundColor,
+                }
+            })
+        )
+        assert.deepEqual(
+            meters.map((meter) => meter.value),
+            [64, 81, 93]
+        )
+        for (const meter of meters)
+            assert.ok(
+                Math.abs(meter.ratio - meter.value / 100) < 0.01,
+                `meter ${meter.value}`
+            )
+        assert.deepEqual(
+            meters.map((meter) => meter.color),
+            [LIGHT.brand, LIGHT.caution, LIGHT.critical]
+        )
+
+        // Chart: one bar per month, heights proportional to the values.
+        const bars = () =>
+            tab.$$eval('[data-testid=revenue-bar]', (elements) =>
+                elements.map((bar) => bar.getBoundingClientRect().height)
+            )
+        const year = await bars()
+        assert.equal(year.length, 12)
+        assert.ok(
+            Math.abs(year[0] / year[11] - 182 / 302) < 0.02,
+            'bar heights follow revenue'
+        )
+        await tab.getByRole('tab', { name: 'Quarter' }).click()
+        assert.equal((await bars()).length, 3)
+
+        // Invoices: selection styling, a disabled action, and the dialog.
+        await tab.getByRole('button', { name: 'Invoices' }).click()
+        const voidButton = tab.getByRole('button', { name: 'Void selected' })
+        assert.equal(await voidButton.isDisabled(), true)
+        assert.equal(
+            await voidButton.evaluate(
+                (element) => getComputedStyle(element).opacity
+            ),
+            '0.5'
+        )
+        await tab.getByLabel('Select INV-2040').check()
+        await tab.getByLabel('Select INV-2035').check()
+        await tab.mouse.move(0, 0)
+        assert.equal(
+            await settled(
+                tab,
+                '[data-testid=invoice-row][aria-selected=true]',
+                'backgroundColor'
+            ),
+            'rgb(232, 237, 255)'
+        )
+        assert.equal(
+            await tab.textContent('[data-testid=selection-summary]'),
+            '2 selected · $9,820'
+        )
+        await voidButton.click()
+        const dialog = tab.getByRole('dialog', { name: 'Void invoices' })
+        assert.equal(await dialog.isVisible(), true)
+        await dialog.getByRole('button', { name: 'Void invoices' }).click()
+        assert.equal(await dialog.isVisible(), false)
+        await tab.getByRole('tab', { name: 'Void' }).click()
+        assert.equal(await tab.locator('[data-testid=invoice-row]').count(), 3)
+
+        // Compact rows: one composed cell style, reused by every cell.
+        const cellHeight = () =>
+            tab.$eval(
+                '[data-testid=invoice-row] td',
+                (cell) => cell.getBoundingClientRect().height
+            )
+        const regular = await cellHeight()
+        await tab.getByLabel('Compact rows').check()
+        assert.ok(
+            (await cellHeight()) < regular - 8,
+            'compact rows are shorter'
+        )
+
+        // Settings: validation state, a contract-accepted xstyle, and accents.
+        await tab.getByRole('button', { name: 'Settings' }).click()
+        const email = tab.getByLabel('Billing email')
+        assert.equal(
+            await email.evaluate(
+                (element) => getComputedStyle(element).borderTopColor
+            ),
+            'rgb(225, 229, 235)'
+        )
+        await email.fill('billing@')
+        await tab.getByRole('button', { name: 'Save changes' }).click()
+        assert.equal(await email.getAttribute('aria-invalid'), 'true')
+        await tab.waitForTimeout(400)
+        assert.equal(
+            await email.evaluate(
+                (element) => getComputedStyle(element).borderTopColor
+            ),
+            LIGHT.critical
+        )
+        assert.match(
+            await tab
+                .getByLabel('Tax ID')
+                .evaluate((element) => getComputedStyle(element).fontFamily),
+            /mono/u
+        )
+        // The application's width replaces the design system's `w-full`
+        // whatever Tailwind's stylesheet order.
+        assert.equal(
+            await tab
+                .getByLabel('Tax ID')
+                .evaluate((element) => getComputedStyle(element).width),
+            '224px'
+        )
+        assert.equal(
+            await tab
+                .getByPlaceholder('Search invoices')
+                .evaluate((element) => getComputedStyle(element).width),
+            '256px'
+        )
+
+        const save = tab.getByRole('button', { name: 'Save changes' })
+        const saveColor = async () => {
+            await tab.mouse.move(0, 0)
+            await tab.waitForTimeout(400)
+            return save.evaluate(
+                (element) => getComputedStyle(element).backgroundColor
+            )
+        }
+        assert.equal(await saveColor(), LIGHT.brand)
+        await tab.getByRole('tab', { name: 'Rose' }).click()
+        assert.equal(await saveColor(), LIGHT.rose)
+        // An override follows the root mode.
+        await tab.getByRole('tab', { name: 'Dark' }).click()
+        assert.equal(await saveColor(), DARK.rose)
+        await tab.getByRole('tab', { name: 'Indigo' }).click()
+        assert.equal(await saveColor(), DARK.brand)
+        await tab.evaluate(() => localStorage.clear())
+        failures.push(...errors)
+        await tab.close()
+
+        // Responsive: the rail is hidden below `md`.
+        const narrow = await page(browser, url, {
+            viewport: { width: 600, height: 900 },
+        })
+        assert.equal(await style(narrow.tab, 'aside', 'display'), 'none')
+        assert.notEqual(
+            await narrow.tab
+                .getByPlaceholder('Search invoices')
+                .evaluate((element) => getComputedStyle(element).width),
+            '256px'
+        )
+        failures.push(...narrow.errors)
+        await narrow.tab.close()
+    } finally {
+        server.stop()
+    }
+    assert.deepEqual(failures, [], 'browser errors')
+}
+
+async function development(browser) {
+    const port = await freePort()
+    const server = start([
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(port),
+        '--strictPort',
+    ])
+    await server.ready
+    const file = path.join(root, 'src/pages/Invoices.tsx')
+    const source = readFileSync(file, 'utf8')
+    try {
+        const { tab, errors } = await page(browser, `http://127.0.0.1:${port}/`)
+        await tab.getByRole('button', { name: 'Invoices' }).click()
+        await tab.getByLabel('Select INV-2040').check()
+        assert.equal(
+            await style(tab, '[data-testid=selection-summary]', 'fontSize'),
+            '14px'
+        )
+        const edited = source.replace(
+            "summary: { fontSize: 'text-sm'",
+            "summary: { fontSize: 'text-xl'"
+        )
+        assert.notEqual(edited, source)
+        writeFileSync(file, edited)
+        await tab.waitForFunction(
+            () =>
+                getComputedStyle(
+                    document.querySelector('[data-testid=selection-summary]')
+                ).fontSize === '20px',
+            null,
+            { timeout: 60_000 }
+        )
+        // Hot update, not a reload: React state survives.
+        assert.equal(
+            await tab.isChecked('[aria-label="Select INV-2040"]'),
+            true
+        )
+        assert.deepEqual(errors, [])
+        await tab.close()
+    } finally {
+        writeFileSync(file, source)
+        server.stop()
+    }
+}
+
+const build = spawnSync(process.execPath, [vite, 'build'], {
+    cwd: root,
+    encoding: 'utf8',
+})
+assert.equal(build.status, 0, `${build.stdout}\n${build.stderr}`)
+checkBundle()
+const browser = await chromium.launch({ headless: true })
+try {
+    await production(browser)
+    console.log('dashboard production: PASS')
+    await development(browser)
+    console.log('dashboard development (HMR): PASS')
+} finally {
+    await browser.close()
+}

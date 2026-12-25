@@ -1,0 +1,15 @@
+import { tx } from '@tailwind-x/core'
+
+export const escaped = tx.css.raw('bg-blue-500')
+export const custom = tx.css.raw('content-auto')
+export const verbatim = ['antialiased', 'truncate'] as const
+export const shadowBundle = ['ring-2', 'ring-blue-300'] as const
+
+export const utilityStyles = tx.style({
+    cursor: 'cursor-pointer',
+    boxShadow: shadowBundle,
+    backgroundColor: 'bg-[#fff]',
+    utilities: verbatim,
+})
+
+export const resolvedUtility = tx.props(utilityStyles)

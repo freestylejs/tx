@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import {
+    createTypeScriptFrontend,
+    projectSource,
+} from '@tailwind-x/frontend-js'
+import { expectTxCode } from '@tailwind-x/test-utils'
+import { assertProjectionInvariant } from '@tailwind-x/testing'
+import { test } from 'vitest'
+
+// Raw scanning is Tailwind's full scan (docs/architecture/MODULE_GRAPH_CSS.md,
+// A): every byte outside a TX-owned span reaches the scanner unchanged, and
+// TX-owned spans are blanked to spaces with newlines kept. TX keeps no
+// class-position rule and no candidate filter (successors of the former
+// class-region assertions).
+
+const facade = (specifier: string, containingFile: string) =>
+    Promise.resolve(
+        specifier === './tx-facade'
+            ? path.resolve(path.dirname(containingFile), 'tx-facade.ts')
+            : null
+    )
+
+async function project(
+    source: string,
+    options: { readonly fileName?: string } = {}
+) {
+    const module = await createTypeScriptFrontend().analyzeModule({
+        fileName: options.fileName ?? '/virtual/App.tsx',
+        source,
+        entryId: 'app',
+        txModule: './tx-facade',
+        resolveModule: facade,
+        readFile: () => Promise.resolve('export const tx = {} as any;\n'),
+    })
+    assert.deepEqual(module.diagnostics, [])
+    assertProjectionInvariant(source, module.projected)
+    return module.projected
+}
+
+/** The words the projection kept, in order. */
+const kept = (content: string) => content.split(/[\s"'`{}$]+/u).filter(Boolean)
+
+test('every byte outside TX-owned spans is kept: raw interop values all reach the scan', async () => {
+    const source = [
+        'declare const cn: (...values: unknown[]) => string',
+        'declare const clsx: (...values: unknown[]) => string',
+        'declare const active: boolean, x: string, el: HTMLElement',
+        'declare const addClass: (value: string) => void',
+        'declare const React: { createElement(...values: unknown[]): unknown }',
+        'export const a = <div className="p-4" />',
+        'export const b = <div className={cn("rounded-lg", active && "bg-blue-500")} />',
+        'export const c = <div className={["m-2", active ? "p-1" : "p-2"].join(" ")} />',
+        'export const d = <div className={`grid ${x} gap-2`} />',
+        'export const e = <div class="hidden" />',
+        'export const f = <Input wrapperClassName="mt-2" />',
+        'export const g = <div className={clsx({ underline: active, "font-bold": x })} />',
+        'export const h = <a className={({ isActive }: { isActive: boolean }) => (isActive ? "text-red-500" : "text-blue-500")} />',
+        'el.className = "flex"',
+        'el.classList.add("block")',
+        'addClass("italic")',
+        'React.createElement("div", { className: "inline-flex" })',
+        'export const buttonClasses = active ? "ring-2" : "ring-0"',
+        'let activeClass = ""',
+        'activeClass = "shadow-lg"',
+        '',
+    ].join('\n')
+    const projected = await project(source)
+    assert.equal(projected.content, source)
+    assert.equal(projected.ownedSpans.length, 0)
+    for (const name of [
+        'p-4',
+        'rounded-lg',
+        'bg-blue-500',
+        'm-2',
+        'p-1',
+        'p-2',
+        'grid',
+        'gap-2',
+        'hidden',
+        'mt-2',
+        'underline',
+        'font-bold',
+        'text-red-500',
+        'text-blue-500',
+        'flex',
+        'block',
+        'italic',
+        'inline-flex',
+        'ring-2',
+        'ring-0',
+        'shadow-lg',
+    ])
+        assert.ok(projected.content.includes(name), name)
+})
+
+test('comments, identifiers and sample strings stay in the projection for the scanner (full scan, Tailwind parity)', async () => {
+    const source = [
+        '// text-rose-500',
+        '/* bg-amber-300 */',
+        'declare const cn: (...values: unknown[]) => string',
+        'declare const container: string, active: boolean',
+        'export const sample = "p-7"',
+        'export const label = `shadow-lg ${container}`',
+        'export const view = <div className={cn("p-4" /* text-lime-500 */, active && container)} title="ring-2">static</div>',
+        '',
+    ].join('\n')
+    const projected = await project(source)
+    // The former class-position rule blanked these; the full scan keeps them
+    // and Tailwind decides what they mean (the differential successors live in
+    // module_graph_css.integration.test.ts).
+    assert.equal(projected.content, source)
+    for (const raw of [
+        'text-rose-500',
+        'bg-amber-300',
+        'p-7',
+        'shadow-lg',
+        'text-lime-500',
+        'ring-2',
+        'static',
+    ])
+        assert.ok(projected.content.includes(raw), raw)
+})
+
+test('TX-owned bytes inside a className value stay blanked', async () => {
+    // `cardClass` names `class`, so the old rule treated its value as a
+    // positional class value; the TX call owns it, so nothing of it reaches
+    // the raw scan under either rule.
+    const source = [
+        'import { tx } from "./tx-facade"',
+        'export const s = tx.create({ cardClass: { color: "text-red-500" } })',
+        '',
+    ].join('\n')
+    const projected = await project(source, { fileName: '/virtual/styles.ts' })
+    assert.ok(projected.ownedSpans.length > 0)
+    // The TX-owned bytes are blanked; every other byte stays for the scan.
+    assert.equal(projected.content.includes('text-red-500'), false)
+    assert.equal(projected.content.includes('cardClass'), false)
+    assert.ok(
+        projected.content.startsWith(
+            'import { tx } from "./tx-facade"\nexport const '
+        )
+    )
+    assert.deepEqual(kept(projected.content), [
+        'import',
+        'tx',
+        'from',
+        './tx-facade',
+        'export',
+        'const',
+    ])
+})
+
+test('an analyzed module scans in full, minus TX spans', async () => {
+    const source = [
+        'import { tx } from "./tx-facade"',
+        '// text-rose-500',
+        'export const sample = "p-7"',
+        'export const s = tx.create({ root: { color: "text-red-500" } })',
+        '',
+    ].join('\n')
+    const projected = await project(source)
+    assert.ok(projected.content.includes('// text-rose-500'))
+    assert.ok(projected.content.includes('"p-7"'))
+    assert.equal(projected.content.includes('text-red-500'), false)
+    assert.ok(projected.ownedSpans.length > 0)
+})
+
+test('a module without TX spans is projected byte-for-byte', async () => {
+    const source = 'export const base = "px-4 py-2"\nexport const n = 1\n'
+    const projected = await project(source, { fileName: '/virtual/base.ts' })
+    assert.deepEqual(projected.ownedSpans, [])
+    assert.equal(projected.content, source)
+})
+
+test('projection is byte offsets: multibyte text and CRLF keep every unowned byte exact', async () => {
+    const source =
+        'export const 한글 = "글자"\r\nexport const v = <div className="p-4 é" />\r\n'
+    const projected = await project(source)
+    assert.equal(projected.content, source)
+    assert.deepEqual(kept(projected.content), [
+        'export',
+        'const',
+        '한글',
+        '=',
+        '글자',
+        'export',
+        'const',
+        'v',
+        '=',
+        '<div',
+        'className=',
+        'p-4',
+        'é',
+        '/>',
+    ])
+})
+
+test('projection rejects TX spans that run backwards or overrun the source', () => {
+    for (const spans of [
+        [
+            {
+                entryId: 'app',
+                fileId: 'bad.tsx',
+                ownerId: 'one',
+                ownerKind: 'call' as const,
+                startByte: 3,
+                endByte: 1,
+            },
+        ],
+        [
+            {
+                entryId: 'app',
+                fileId: 'bad.tsx',
+                ownerId: 'one',
+                ownerKind: 'call' as const,
+                startByte: 0,
+                endByte: 99,
+            },
+        ],
+    ])
+        expectTxCode(
+            () => projectSource('bad.tsx', 'abcdef\n', spans),
+            'TX1503'
+        )
+})
+
+test('the projection invariant rejects any modified byte outside the TX spans', () => {
+    const source = 'const a = "p-4"\n'
+    const projected = projectSource('a.tsx', source, [])
+    assert.equal(projected.content, source)
+    assertProjectionInvariant(source, projected)
+    expectTxCode(
+        () =>
+            assertProjectionInvariant(source, {
+                ...projected,
+                content: source.replace('p-4', 'p-5'),
+            }),
+        'TX1503'
+    )
+})

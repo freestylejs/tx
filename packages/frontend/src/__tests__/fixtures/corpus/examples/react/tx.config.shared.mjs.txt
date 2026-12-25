@@ -1,0 +1,114 @@
+import path from 'node:path'
+
+const APP_CSS_CANDIDATES = [
+    'underline',
+    'hidden',
+    'text-center',
+    'z-10',
+    'max-w-sm',
+    'inset-shadow-control',
+    'perspective-modal',
+    'subpixel-antialiased',
+    '2xl:p-10',
+    'blur-panel',
+    'drop-shadow-panel',
+    'text-shadow-heading',
+    'saturate-50',
+    'animate-spin',
+    'bg-gradient-to-r',
+    'ring-1',
+    'backdrop-blur-md',
+    'outline-none',
+    'shadow-inner',
+    'mix-blend-multiply',
+    'opacity-0',
+    // The document's own canvas (index.html): it paints the theme's default
+    // mode before any script runs.
+    'bg-surface',
+    'text-foreground',
+]
+
+function projectPath(prefix, relative) {
+    const joined = path.posix.join(prefix, relative)
+    return joined.startsWith('.') ? joined : `./${joined}`
+}
+
+function projectExport(prefix, relative, exportName) {
+    return `${projectPath(prefix, relative)}#${exportName}`
+}
+
+/**
+ * The React example has one configuration authority. Alternate test configs
+ * must derive from this factory and override only the behavior under test.
+ */
+export function createExampleConfig(options = {}) {
+    const {
+        projectPrefix = '.',
+        outputSuffix = '',
+        build = { minify: true },
+        typegen,
+    } = options
+
+    return {
+        defaultEntry: 'app',
+        entries: {
+            app: {
+                css: projectPath(projectPrefix, 'src/app/styles.css'),
+                include: [projectPath(projectPrefix, 'src/app/**/*.{ts,tsx}')],
+                output: projectPath(
+                    projectPrefix,
+                    `dist/app${outputSuffix}.css`
+                ),
+                theme: projectExport(
+                    projectPrefix,
+                    'src/app/design/theme.ts',
+                    'appTheme'
+                ),
+                cssCandidates: APP_CSS_CANDIDATES,
+            },
+            admin: {
+                css: projectPath(projectPrefix, 'src/admin/styles.css'),
+                include: [
+                    projectPath(projectPrefix, 'src/admin/**/*.{ts,tsx}'),
+                ],
+                output: projectPath(
+                    projectPrefix,
+                    `dist/admin${outputSuffix}.css`
+                ),
+                theme: projectExport(
+                    projectPrefix,
+                    'src/admin/theme.ts',
+                    'adminTheme'
+                ),
+                // The document's own canvas (admin.html).
+                cssCandidates: ['bg-surface', 'text-foreground'],
+            },
+        },
+        extend: {
+            variants: {
+                $placeholderShown: {
+                    value: 'placeholder-shown',
+                    target: ['self'],
+                },
+            },
+            utilities: {
+                'content-auto': {
+                    channel: 'contentVisibility',
+                    mode: 'replace',
+                    target: ['self'],
+                },
+                'parity-before-content': {
+                    mode: 'verbatim-only',
+                    target: ['pseudo-element'],
+                },
+                'parity-after-content': {
+                    mode: 'verbatim-only',
+                    target: ['pseudo-element'],
+                },
+            },
+        },
+        dynamicValues: { mode: 'css-variable', namespace: 'tx' },
+        build,
+        ...(typegen === undefined ? {} : { typegen }),
+    }
+}

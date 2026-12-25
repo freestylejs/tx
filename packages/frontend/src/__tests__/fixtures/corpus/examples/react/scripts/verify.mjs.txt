@@ -1,0 +1,609 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import {
+    exists,
+    linkedCandidates,
+    linkedHandles,
+    listRelativeFiles,
+    loadLinkedPackage,
+    readJson,
+    readText,
+    resetBuildOutputs,
+    root,
+    runTx,
+    sha256,
+} from './test-support.mjs'
+
+function assert(condition, message) {
+    if (!condition) throw new Error(message)
+}
+
+resetBuildOutputs()
+runTx(['build'])
+runTx([
+    'package',
+    '--name',
+    '@tx-examples/pkg',
+    '--version',
+    '9.8.7',
+    '--target',
+    'linked',
+    '--out-dir',
+    'dist/tx',
+])
+runTx(['package', '--target', 'precompiled', '--out-dir', 'dist'])
+
+const appCss = readText('dist/app.css')
+const adminCss = readText('dist/admin.css')
+const appLinked = await loadLinkedPackage('dist/tx/app.txm')
+const adminLinked = await loadLinkedPackage('dist/tx/admin.txm')
+const appPackage = appLinked.manifest
+const adminPackage = adminLinked.manifest
+const appModules = appLinked.loadedModules
+const appTokens = appLinked.tokenContracts
+const appContracts = appLinked.styleContracts
+const buildReport = readJson('dist/tx-build.json')
+const appBuildThemes = readJson(
+    '.tx/.internal/manifests/app/theme-families.json'
+)
+const appBuildManifest = readJson(
+    '.tx/.internal/manifests/app/build-manifest.json'
+)
+const adminBuildManifest = readJson(
+    '.tx/.internal/manifests/admin/build-manifest.json'
+)
+const appRegistry = readJson('.tx/.internal/manifests/app/registry.txr')
+const appHandles = linkedHandles(appLinked)
+const candidates = linkedCandidates(appLinked)
+const candidateSet = new Set(candidates)
+const MINIMUM_PUBLIC_HANDLE_COUNT = 20
+function assertDigest(relative, expected) {
+    assert(exists(relative), `${relative} missing`)
+    const actual = sha256(readFileSync(path.join(root, relative)))
+    assert(actual === expected, `${relative} digest ${actual} != ${expected}`)
+}
+
+async function importResidualModule(relative) {
+    const source = readText(relative)
+        .replace(/^import\s+["'][^"']+\.css["'];?\s*$/gmu, '')
+        .replace(/^\/\/# sourceMappingURL=.*$/gmu, '')
+    return import(
+        `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+    )
+}
+
+const EXPECTED_NAMESPACES = [
+    'animate',
+    'aspect',
+    'blur',
+    'breakpoint',
+    'color',
+    'container',
+    'dropShadow',
+    'ease',
+    'font',
+    'fontWeight',
+    'insetShadow',
+    'leading',
+    'perspective',
+    'radius',
+    'shadow',
+    'spacing',
+    'text',
+    'textShadow',
+    'tracking',
+]
+
+const EXPECTED_LINKED_CANDIDATES = [
+    'flex',
+    'bg-surface',
+    'text-foreground',
+    'hover:bg-accent-hover',
+    'focus:border-accent',
+    'focus-visible:border-accent',
+    'active:bg-accent-hover',
+    'disabled:opacity-50',
+    'dark:text-white',
+    'dark:bg-surface',
+    'sm:p-3',
+    'md:p-6',
+    'lg:p-6',
+    'xl:p-8',
+    '2xl:p-10',
+    'group-hover:opacity-100',
+    'peer-checked:text-accent',
+    'before:antialiased',
+    'after:antialiased',
+    'data-open:opacity-100',
+    'placeholder-shown:border-muted',
+    '[&>svg]:fill-current',
+    'ease-emphasized',
+    'shadow-panel',
+    'rounded-panel',
+    'aspect-card',
+    'inset-shadow-control',
+    'text-shadow-heading',
+    'perspective-modal',
+    'ring-2',
+    'ring-blue-300',
+    'bg-[#fff]',
+]
+
+{
+    for (const candidate of EXPECTED_LINKED_CANDIDATES) {
+        assert(
+            candidateSet.has(candidate),
+            `missing linked candidate ${candidate}`
+        )
+    }
+}
+
+{
+    assert(appTokens.length > 0, 'app token contracts are missing')
+    assert(
+        appTokens.some(
+            (contract) =>
+                contract.exportName === 'tokens' &&
+                contract.leaves.some(
+                    (leaf) =>
+                        leaf.namespace === 'color' &&
+                        leaf.normalizedName === 'accent' &&
+                        typeof leaf.tailwindVariable === 'string'
+                )
+        ),
+        'token metadata/leaf structure missing'
+    )
+}
+
+{
+    const namespaces = new Set()
+    for (const contract of appTokens) {
+        for (const leaf of contract.leaves) namespaces.add(leaf.namespace)
+    }
+    assert(
+        namespaces.size === EXPECTED_NAMESPACES.length,
+        `expected ${EXPECTED_NAMESPACES.length} namespaces, got ${namespaces.size}`
+    )
+    for (const namespace of EXPECTED_NAMESPACES) {
+        assert(namespaces.has(namespace), `missing namespace ${namespace}`)
+    }
+}
+
+{
+    const leaves = appTokens.flatMap((contract) => contract.leaves)
+    for (const sourcePath of ['brand.DEFAULT', 'brand.subtle']) {
+        assert(
+            leaves.some(
+                (leaf) =>
+                    leaf.namespace === 'color' &&
+                    leaf.sourcePath.join('.') === sourcePath
+            ),
+            `color.${sourcePath} missing`
+        )
+    }
+}
+
+{
+    assert(
+        appBuildThemes.some(
+            (family) =>
+                family.root === true &&
+                family.defaultMode === 'system' &&
+                family.themeId.startsWith('txt_')
+        ),
+        'root system theme family missing'
+    )
+    // The root theme's default is on `:root`, in one rule with the default
+    // mode's own selector; no selector carries a theme ID
+    // (docs/architecture/STYLEX_CORE.md, A).
+    assert(
+        /:root,\[data-tx-mode=system\]\{color-scheme:light dark;/.test(appCss),
+        'root default missing'
+    )
+    assert(
+        !/data-tx-(?!mode|theme-override)[a-z-]+=/.test(appCss),
+        'a data-tx selector other than mode or override is present'
+    )
+    for (const family of appBuildThemes)
+        assert(
+            !appCss.includes(family.themeId),
+            `theme ID ${family.themeId} in the CSS`
+        )
+    assert(
+        appCss.includes('data-tx-mode=system'),
+        'system mode projection missing'
+    )
+}
+
+{
+    const source = readText('dist/.tx-source/app/src/app/design/brand.theme.js')
+    assert(
+        source.includes('data-tx-theme-override'),
+        'brand override attrs are not residualized'
+    )
+    assert(!/\btx\./u.test(source), 'compiler-owned override call survived')
+}
+
+{
+    assert(
+        /--tx-app-[0-9a-f]+-color-brand-subtle/.test(appCss),
+        'brand.subtle backing variable missing'
+    )
+}
+
+{
+    assert(/@keyframes tx-kf-[0-9a-f]+/.test(appCss), 'keyframes missing')
+    assert(/--tx-app-[0-9a-f]+-shadow-panel/.test(appCss), 'shadow missing')
+    assert(/--tx-app-[0-9a-f]+-ease-emphasized/.test(appCss), 'ease missing')
+}
+
+{
+    assert(
+        appHandles.length >= MINIMUM_PUBLIC_HANDLE_COUNT,
+        'public linked handles too few'
+    )
+    assert(
+        appHandles.some((handle) => handle.id.includes('badgeStyles')),
+        'tx.create/tx.style handles missing'
+    )
+}
+
+{
+    for (const candidate of [
+        'hover:bg-accent-hover',
+        'active:bg-accent-hover',
+        'focus:border-accent',
+        'focus-visible:border-accent',
+        'disabled:opacity-50',
+        'dark:text-white',
+        'sm:p-3',
+        'md:p-6',
+        'lg:p-6',
+        'xl:p-8',
+        '2xl:p-10',
+        'group-hover:opacity-100',
+        'peer-checked:text-accent',
+        'before:antialiased',
+        'after:antialiased',
+    ]) {
+        assert(
+            candidateSet.has(candidate),
+            `missing variant candidate ${candidate}`
+        )
+    }
+    assert(
+        appCss.includes('peer-checked\\:opacity-100'),
+        'raw peer-checked variant CSS missing'
+    )
+}
+
+{
+    assert(
+        candidateSet.has('data-open:opacity-100'),
+        'data-open candidate missing'
+    )
+    assert(
+        candidateSet.has('placeholder-shown:border-muted'),
+        'placeholder-shown candidate missing'
+    )
+}
+
+{
+    assert(appCss.includes('.content-none'), 'content-none CSS missing')
+    assert(appCss.includes('content:auto'), 'content-auto CSS missing')
+}
+
+{
+    const progressSource = readText(
+        'dist/.tx-source/app/src/app/components/Progress.jsx'
+    )
+    assert(
+        progressSource.includes('--tx-tx-examples-react-progress'),
+        'progress variable CSS name missing'
+    )
+    assert(
+        !/tx\.css\.variable|progress\.set|\btx\./u.test(progressSource),
+        'compiler-owned variable call survived residualization'
+    )
+}
+
+{
+    assert(
+        appHandles.some((handle) => handle.id === 'stack.root'),
+        'Stack compose handle missing'
+    )
+    for (const file of [
+        'dist/.tx-source/app/src/app/components/Stack.jsx',
+        'dist/.tx-source/app/src/app/components/Progress.jsx',
+        'dist/.tx-source/app/src/app/styles/utility.js',
+    ]) {
+        assert(exists(file), `${file} missing`)
+    }
+}
+
+{
+    const handles = appModules['src/app/styles/button.ts']?.handles ?? []
+    assert(
+        handles.some((handle) => handle.id === 'buttonStyles.base'),
+        'recipe base missing'
+    )
+    assert(
+        handles.some((handle) => handle.id === 'buttonStyles.dangerEmphasis'),
+        'compound variant handle missing'
+    )
+}
+
+{
+    const handles = appModules['src/app/styles/card.ts']?.handles ?? []
+    for (const slot of ['styles.root', 'styles.icon', 'styles.brandRoot']) {
+        assert(
+            handles.some((handle) => handle.id === slot),
+            `${slot} missing`
+        )
+    }
+}
+
+{
+    assert(appContracts.length > 0, 'style contracts empty')
+    assert(
+        appHandles.some((handle) =>
+            handle.id.startsWith('controlInteractive@')
+        ),
+        'certified contract handle missing'
+    )
+}
+
+{
+    for (const fragment of ['.grid', '.sr-only', '.underline']) {
+        assert(
+            appCss.includes(fragment),
+            `raw CSS fragment ${fragment} missing`
+        )
+    }
+}
+
+{
+    assert(appCss.includes('data-open'), 'custom variant CSS missing')
+    assert(appCss.includes(':placeholder-shown'), 'placeholder variant missing')
+    assert(appCss.includes('--font-display:'), 'custom @theme CSS missing')
+    assert(appCss.includes('content:auto'), 'custom @utility CSS missing')
+}
+
+{
+    assert(adminCss.length > 0, 'admin CSS empty')
+    assert(
+        adminLinked.tokenContracts.length > 0,
+        'admin token contract package data empty'
+    )
+    assert(
+        typeof adminLinked.compiledCssHash === 'string' &&
+            adminLinked.compiledCssHash.startsWith('sha256:'),
+        'admin compiled CSS hash missing'
+    )
+    assert(
+        exists('dist/.tx-source/admin/src/admin/AdminPage.jsx'),
+        'admin precompiled input missing'
+    )
+    assert(
+        buildReport.entries.some((entry) => entry.entryId === 'admin'),
+        'admin build report entry missing'
+    )
+}
+
+{
+    const nativeTypes = readText('.tx/types/app/native.d.ts')
+    assert(
+        // The entry is written as TxEntrySlot<"app">.
+        /<const Name extends [^\n]+>\(name: Name\): TxNativeRef<"color", Name, TxEntrySlot<"app">>;/.test(
+            nativeTypes
+        ),
+        'generated color namespace is not callable'
+    )
+    assert(
+        !nativeTypes.includes('readonly "zinc-200"'),
+        'legacy keyed native primitive leaked into generated types'
+    )
+}
+
+{
+    const linkedFiles = new Set(
+        listRelativeFiles(path.join(root, 'dist', 'tx'))
+    )
+    for (const file of ['app.txm', 'admin.txm']) {
+        assert(exists(`dist/tx/${file}`), `dist/tx/${file} missing`)
+    }
+    for (const manifest of [appPackage, adminPackage]) {
+        assert(manifest.txAbi === 1, 'linked index is not ABI 1')
+        for (const route of Object.values(manifest.modules)) {
+            assert(
+                linkedFiles.has(route.file),
+                `linked module shard ${route.file} missing`
+            )
+        }
+        for (const route of Object.values(manifest.sidecars)) {
+            assert(
+                linkedFiles.has(route.file),
+                `linked sidecar ${route.file} missing`
+            )
+        }
+    }
+    assert(appPackage.package === '@tx-examples/pkg', 'package name mismatch')
+    assert(appPackage.version === '9.8.7', 'package version mismatch')
+    assert(
+        buildReport.target === 'precompiled',
+        'precompiled report target mismatch'
+    )
+}
+
+{
+    const module = await importResidualModule(
+        'dist/.tx-source/app/src/app/design/theme.js'
+    )
+    const attrs = module.appTheme.attrs('system')
+    assert(
+        JSON.stringify(attrs) === '{"data-tx-mode":"system"}',
+        `attrs are only the mode: ${JSON.stringify(attrs)}`
+    )
+}
+
+{
+    assert(
+        /--tx-app-[0-9a-f]+-color-accent/.test(appCss),
+        'theme variable missing'
+    )
+    assert(appCss.includes('data-tx-mode=system'), 'system theme CSS missing')
+}
+
+{
+    assert(
+        /--tx-app-[0-9a-f]+-color-accent/.test(appCss),
+        'backing variable missing'
+    )
+    assert(
+        /:root,\[data-tx-mode=system\]\{color-scheme:light dark;[^}]*--tx-app-[0-9a-f]+-color-/.test(
+            appCss
+        ),
+        'root default missing'
+    )
+    assert(
+        /color:var\(--tx-app-[0-9a-f]+-color-brand\)/.test(appCss),
+        'dark branch missing'
+    )
+    assert(
+        appRegistry.themeNamespaces.container.exposure === 'build-static',
+        'container namespace is not build-static'
+    )
+    assert(
+        appTokens.some((contract) =>
+            contract.leaves.some(
+                (leaf) =>
+                    leaf.namespace === 'container' &&
+                    leaf.normalizedName === 'card'
+            )
+        ),
+        'container.card token contract leaf missing'
+    )
+    assert(
+        !/--tx-app-[0-9a-f]+-container-card/u.test(appCss),
+        'build-static container token leaked as a runtime backing variable'
+    )
+}
+
+{
+    assert(appLinked.styleContracts.length > 0, 'contracts empty')
+    assert(appHandles.length > 0, 'handles empty')
+    assert(
+        appLinked.requiredAdapterCapabilities.length > 0,
+        'capabilities empty'
+    )
+    assert(
+        typeof appPackage.manifestDigest === 'string' &&
+            appPackage.manifestDigest.startsWith('sha256:'),
+        'manifest digest missing'
+    )
+}
+
+const digestPattern = /^sha256:[0-9a-f]{64}$/u
+{
+    assert(appBuildManifest.txAbi === 1, 'app build manifest is not ABI 1')
+    assertDigest('dist/app.css', appBuildManifest.outputCssHash)
+}
+
+{
+    assert(adminBuildManifest.txAbi === 1, 'admin build manifest is not ABI 1')
+    assertDigest('dist/admin.css', adminBuildManifest.outputCssHash)
+}
+
+{
+    const sourceRoot = path.join(root, 'dist', '.tx-source')
+    const JavaScript = /\.(?:[cm]?js|jsx)$/u
+    const forbidden =
+        /\btx\.|LinkManifest|ThemeManifest|schemaHash|registryHash|adapterCapabilityDigest|manifestDigest|\btxAbi\b|from ["']tailwind-x(?:\/entries\/[^"']+)?["']/u
+    const files = listRelativeFiles(sourceRoot).filter((file) =>
+        JavaScript.test(file)
+    )
+    assert(files.length > 0, 'precompiled JavaScript set is empty')
+    for (const file of files) {
+        const source = readFileSync(path.join(sourceRoot, file), 'utf8')
+        assert(
+            !forbidden.test(source),
+            `compiler/build authority survived in ${file}`
+        )
+    }
+}
+
+{
+    for (const manifest of [appPackage, adminPackage]) {
+        assert(manifest.txAbi === 1, 'linked index is not ABI 1')
+        for (const forbidden of [
+            'handles',
+            'candidates',
+            'styleContracts',
+            'tokenContracts',
+            'themeFamilies',
+            'resources',
+            'compiledCssHash',
+            'producerContext',
+        ]) {
+            assert(
+                !(forbidden in manifest),
+                `linked routing index contains ${forbidden}`
+            )
+        }
+    }
+}
+
+{
+    for (const loaded of [appLinked, adminLinked]) {
+        assert(
+            loaded.files.length >= 2,
+            'linked package hydrated no payload files'
+        )
+        for (const file of loaded.files) {
+            assert(
+                digestPattern.test(file.digest),
+                `loaded payload ${file.fileName} has no digest`
+            )
+        }
+    }
+}
+
+{
+    assert(buildReport.format === 1, 'precompiled report format mismatch')
+    assert(buildReport.txAbi === 1, 'precompiled report is not ABI 1')
+    assert(
+        buildReport.target === 'precompiled',
+        'precompiled report target mismatch'
+    )
+    assert(
+        JSON.stringify(
+            buildReport.entries.map((entry) => entry.entryId).sort()
+        ) === JSON.stringify(['admin', 'app']),
+        'precompiled report entry set mismatch'
+    )
+}
+
+{
+    let routed = 0
+    for (const entry of buildReport.entries) {
+        if (entry.foundation) {
+            assertDigest(
+                `dist/${entry.foundation.css}`,
+                entry.foundation.cssDigest
+            )
+            routed += 1
+        }
+        for (const module of entry.modules) {
+            assertDigest(`dist/${module.js}`, module.jsDigest)
+            routed += 1
+            if (module.css) {
+                assertDigest(`dist/${module.css}`, module.cssDigest)
+                routed += 1
+            }
+        }
+    }
+    assert(routed > 0, 'precompiled report routes no output')
+}
+
+console.log('VERIFY PASS (artifact assertions)')

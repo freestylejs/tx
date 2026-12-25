@@ -1,0 +1,6 @@
+{
+    "**/*.{ts,tsx,js,jsx,json,jsonc}": [
+        "oxfmt",
+        "oxlint --tsconfig=./tsconfig.oxlint.json --fix --deny-warnings"
+    ]
+}

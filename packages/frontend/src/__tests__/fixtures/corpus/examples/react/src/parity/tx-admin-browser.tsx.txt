@@ -1,0 +1,5 @@
+import '../admin/styles.css'
+import { TxAdminParityScenario } from '../admin/ParityScenarios.js'
+import { mountParityBrowser } from './client-runtime.js'
+
+mountParityBrowser(TxAdminParityScenario)

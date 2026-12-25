@@ -1,0 +1,8403 @@
+{
+ "bg-(--tx-probe)": {
+  "candidate": "bg-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backgroundColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backgroundColor"
+  ],
+  "declarations": [
+   {
+    "property": "backgroundColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "backgroundColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "backgroundColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "bg-conic-(--tx-probe)": {
+  "candidate": "bg-conic-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backgroundImage"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backgroundImage"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-gradient-position",
+    "value": "var(--tx-probe),",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-gradient-position"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   },
+   {
+    "property": "backgroundImage",
+    "value": "conic-gradient(var(--tw-gradient-stops,var(--tx-probe)))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backgroundImage~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-gradient-position",
+     "backgroundImage~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-gradient-position",
+   "--tw-gradient-stops",
+   "--tx-probe"
+  ]
+ },
+ "bg-linear-(--tx-probe)": {
+  "candidate": "bg-linear-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backgroundImage"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backgroundImage"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-gradient-position",
+    "value": "var(--tx-probe),",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-gradient-position"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   },
+   {
+    "property": "backgroundImage",
+    "value": "linear-gradient(var(--tw-gradient-stops,var(--tx-probe)))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backgroundImage~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-gradient-position",
+     "backgroundImage~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-gradient-position",
+   "--tw-gradient-stops",
+   "--tx-probe"
+  ]
+ },
+ "from-(--tx-probe)": {
+  "candidate": "from-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backgroundImage"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backgroundImage"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-gradient-from",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-gradient-from"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   },
+   {
+    "property": "--tw-gradient-stops",
+    "value": "var(--tw-gradient-via-stops, var(--tw-gradient-position,) var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "--tw-gradient-stops~"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-gradient-from",
+     "--tw-gradient-stops~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-gradient-from",
+   "--tw-gradient-from-position",
+   "--tw-gradient-position",
+   "--tw-gradient-stops",
+   "--tw-gradient-to",
+   "--tw-gradient-to-position",
+   "--tw-gradient-via-stops",
+   "--tx-probe"
+  ]
+ },
+ "to-(--tx-probe)": {
+  "candidate": "to-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backgroundImage"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backgroundImage"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-gradient-to",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-gradient-to"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   },
+   {
+    "property": "--tw-gradient-stops",
+    "value": "var(--tw-gradient-via-stops, var(--tw-gradient-position,) var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "--tw-gradient-stops~"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-gradient-stops~",
+     "--tw-gradient-to"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-gradient-from",
+   "--tw-gradient-from-position",
+   "--tw-gradient-position",
+   "--tw-gradient-stops",
+   "--tw-gradient-to",
+   "--tw-gradient-to-position",
+   "--tw-gradient-via-stops",
+   "--tx-probe"
+  ]
+ },
+ "via-(--tx-probe)": {
+  "candidate": "via-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backgroundImage"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backgroundImage"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-gradient-via",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-gradient-via"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   },
+   {
+    "property": "--tw-gradient-via-stops",
+    "value": "var(--tw-gradient-position,) var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "--tw-gradient-via-stops~"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   },
+   {
+    "property": "--tw-gradient-stops",
+    "value": "var(--tw-gradient-via-stops)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "--tw-gradient-stops~"
+    ],
+    "readers": [
+     "backgroundImage"
+    ]
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-gradient-stops~",
+     "--tw-gradient-via",
+     "--tw-gradient-via-stops~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-gradient-from",
+   "--tw-gradient-from-position",
+   "--tw-gradient-position",
+   "--tw-gradient-stops",
+   "--tw-gradient-to",
+   "--tw-gradient-to-position",
+   "--tw-gradient-via",
+   "--tw-gradient-via-position",
+   "--tw-gradient-via-stops",
+   "--tx-probe"
+  ]
+ },
+ "bottom-(--tx-probe)": {
+  "candidate": "bottom-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "bottom",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "bottom"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "bottom"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "end-(--tx-probe)": {
+  "candidate": "end-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "insetInlineEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "bottom@2",
+     "bottom@4",
+     "left@1",
+     "right@0",
+     "top@3",
+     "top@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "bottom@2",
+     "bottom@4",
+     "left@1",
+     "right@0",
+     "top@3",
+     "top@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "inset-(--tx-probe)": {
+  "candidate": "inset-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "inset",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "bottom",
+     "left",
+     "right",
+     "top"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "bottom",
+     "left",
+     "right",
+     "top"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "inset-x-(--tx-probe)": {
+  "candidate": "inset-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "insetInline",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "bottom@2",
+     "bottom@3",
+     "bottom@4",
+     "bottom@5",
+     "left@0",
+     "left@1",
+     "right@0",
+     "right@1",
+     "top@2",
+     "top@3",
+     "top@4",
+     "top@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "bottom@2",
+     "bottom@3",
+     "bottom@4",
+     "bottom@5",
+     "left@0",
+     "left@1",
+     "right@0",
+     "right@1",
+     "top@2",
+     "top@3",
+     "top@4",
+     "top@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "inset-y-(--tx-probe)": {
+  "candidate": "inset-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "insetBlock",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "bottom@0",
+     "bottom@1",
+     "left@2",
+     "left@3",
+     "left@4",
+     "left@5",
+     "right@2",
+     "right@3",
+     "right@4",
+     "right@5",
+     "top@0",
+     "top@1"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "bottom@0",
+     "bottom@1",
+     "left@2",
+     "left@3",
+     "left@4",
+     "left@5",
+     "right@2",
+     "right@3",
+     "right@4",
+     "right@5",
+     "top@0",
+     "top@1"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "left-(--tx-probe)": {
+  "candidate": "left-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "left",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "left"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "left"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "right-(--tx-probe)": {
+  "candidate": "right-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "right",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "right"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "right"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "start-(--tx-probe)": {
+  "candidate": "start-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "insetInlineStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "bottom@3",
+     "bottom@5",
+     "left@0",
+     "right@1",
+     "top@2",
+     "top@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "bottom@3",
+     "bottom@5",
+     "left@0",
+     "right@1",
+     "top@2",
+     "top@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "top-(--tx-probe)": {
+  "candidate": "top-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "inset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "inset"
+  ],
+  "declarations": [
+   {
+    "property": "top",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "top"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "top"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "col-(--tx-probe)": {
+  "candidate": "col-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridColumn"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridColumn"
+  ],
+  "declarations": [
+   {
+    "property": "gridColumn",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridColumnEnd",
+     "gridColumnStart"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridColumnEnd",
+     "gridColumnStart"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "col-end-(--tx-probe)": {
+  "candidate": "col-end-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridColumn"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridColumn"
+  ],
+  "declarations": [
+   {
+    "property": "gridColumnEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridColumnEnd"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridColumnEnd"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "col-span-(--tx-probe)": {
+  "candidate": "col-span-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridColumn"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridColumn"
+  ],
+  "declarations": [
+   {
+    "property": "gridColumn",
+    "value": "span var(--tx-probe) / span var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridColumnEnd",
+     "gridColumnStart"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridColumnEnd",
+     "gridColumnStart"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "col-start-(--tx-probe)": {
+  "candidate": "col-start-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridColumn"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridColumn"
+  ],
+  "declarations": [
+   {
+    "property": "gridColumnStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridColumnStart"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridColumnStart"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "indent-(--tx-probe)": {
+  "candidate": "indent-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "textIndent"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "textIndent"
+  ],
+  "declarations": [
+   {
+    "property": "textIndent",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "textIndent"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "textIndent"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "m-(--tx-probe)": {
+  "candidate": "m-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "margin",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginBottom",
+     "marginLeft",
+     "marginRight",
+     "marginTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginBottom",
+     "marginLeft",
+     "marginRight",
+     "marginTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "mb-(--tx-probe)": {
+  "candidate": "mb-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginBottom",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginBottom"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginBottom"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "me-(--tx-probe)": {
+  "candidate": "me-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginInlineEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginBottom@2",
+     "marginBottom@4",
+     "marginLeft@1",
+     "marginRight@0",
+     "marginTop@3",
+     "marginTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginBottom@2",
+     "marginBottom@4",
+     "marginLeft@1",
+     "marginRight@0",
+     "marginTop@3",
+     "marginTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "ml-(--tx-probe)": {
+  "candidate": "ml-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginLeft",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginLeft"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginLeft"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "mr-(--tx-probe)": {
+  "candidate": "mr-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginRight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginRight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginRight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "ms-(--tx-probe)": {
+  "candidate": "ms-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginInlineStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginBottom@3",
+     "marginBottom@5",
+     "marginLeft@0",
+     "marginRight@1",
+     "marginTop@2",
+     "marginTop@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginBottom@3",
+     "marginBottom@5",
+     "marginLeft@0",
+     "marginRight@1",
+     "marginTop@2",
+     "marginTop@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "mt-(--tx-probe)": {
+  "candidate": "mt-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginTop",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "mx-(--tx-probe)": {
+  "candidate": "mx-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginInline",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginBottom@2",
+     "marginBottom@3",
+     "marginBottom@4",
+     "marginBottom@5",
+     "marginLeft@0",
+     "marginLeft@1",
+     "marginRight@0",
+     "marginRight@1",
+     "marginTop@2",
+     "marginTop@3",
+     "marginTop@4",
+     "marginTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginBottom@2",
+     "marginBottom@3",
+     "marginBottom@4",
+     "marginBottom@5",
+     "marginLeft@0",
+     "marginLeft@1",
+     "marginRight@0",
+     "marginRight@1",
+     "marginTop@2",
+     "marginTop@3",
+     "marginTop@4",
+     "marginTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "my-(--tx-probe)": {
+  "candidate": "my-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "margin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "margin"
+  ],
+  "declarations": [
+   {
+    "property": "marginBlock",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "marginBottom@0",
+     "marginBottom@1",
+     "marginLeft@2",
+     "marginLeft@3",
+     "marginLeft@4",
+     "marginLeft@5",
+     "marginRight@2",
+     "marginRight@3",
+     "marginRight@4",
+     "marginRight@5",
+     "marginTop@0",
+     "marginTop@1"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "marginBottom@0",
+     "marginBottom@1",
+     "marginLeft@2",
+     "marginLeft@3",
+     "marginLeft@4",
+     "marginLeft@5",
+     "marginRight@2",
+     "marginRight@3",
+     "marginRight@4",
+     "marginRight@5",
+     "marginTop@0",
+     "marginTop@1"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "space-x-(--tx-probe)": null,
+ "space-y-(--tx-probe)": null,
+ "order-(--tx-probe)": {
+  "candidate": "order-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "order"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "order"
+  ],
+  "declarations": [
+   {
+    "property": "order",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "order"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "order"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "outline-(--tx-probe)": {
+  "candidate": "outline-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "outlineColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "outlineColor"
+  ],
+  "declarations": [
+   {
+    "property": "outlineColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "outlineColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "outlineColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "outline-offset-(--tx-probe)": {
+  "candidate": "outline-offset-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "outlineOffset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "outlineOffset"
+  ],
+  "declarations": [
+   {
+    "property": "outlineOffset",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "outlineOffset"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "outlineOffset"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rotate-(--tx-probe)": {
+  "candidate": "rotate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "rotate"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "rotate"
+  ],
+  "declarations": [
+   {
+    "property": "rotate",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "rotate"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "rotate"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rotate-x-(--tx-probe)": {
+  "candidate": "rotate-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-rotate-x",
+    "value": "rotateX(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-rotate-x"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "transform",
+    "value": "var(--tw-rotate-x) var(--tw-rotate-y) var(--tw-rotate-z) var(--tw-skew-x) var(--tw-skew-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "transform~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-rotate-x",
+     "transform~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-rotate-x",
+   "--tw-rotate-y",
+   "--tw-rotate-z",
+   "--tw-skew-x",
+   "--tw-skew-y",
+   "--tx-probe"
+  ]
+ },
+ "rotate-y-(--tx-probe)": {
+  "candidate": "rotate-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-rotate-y",
+    "value": "rotateY(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-rotate-y"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "transform",
+    "value": "var(--tw-rotate-x) var(--tw-rotate-y) var(--tw-rotate-z) var(--tw-skew-x) var(--tw-skew-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "transform~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-rotate-y",
+     "transform~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-rotate-x",
+   "--tw-rotate-y",
+   "--tw-rotate-z",
+   "--tw-skew-x",
+   "--tw-skew-y",
+   "--tx-probe"
+  ]
+ },
+ "rotate-z-(--tx-probe)": {
+  "candidate": "rotate-z-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-rotate-z",
+    "value": "rotateZ(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-rotate-z"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "transform",
+    "value": "var(--tw-rotate-x) var(--tw-rotate-y) var(--tw-rotate-z) var(--tw-skew-x) var(--tw-skew-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "transform~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-rotate-z",
+     "transform~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-rotate-x",
+   "--tw-rotate-y",
+   "--tw-rotate-z",
+   "--tw-skew-x",
+   "--tw-skew-y",
+   "--tx-probe"
+  ]
+ },
+ "skew-(--tx-probe)": {
+  "candidate": "skew-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-skew-x",
+    "value": "skewX(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-skew-x"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "--tw-skew-y",
+    "value": "skewY(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-skew-y"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "transform",
+    "value": "var(--tw-rotate-x) var(--tw-rotate-y) var(--tw-rotate-z) var(--tw-skew-x) var(--tw-skew-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "transform~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-skew-x",
+     "--tw-skew-y",
+     "transform~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-rotate-x",
+   "--tw-rotate-y",
+   "--tw-rotate-z",
+   "--tw-skew-x",
+   "--tw-skew-y",
+   "--tx-probe"
+  ]
+ },
+ "skew-x-(--tx-probe)": {
+  "candidate": "skew-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-skew-x",
+    "value": "skewX(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-skew-x"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "transform",
+    "value": "var(--tw-rotate-x) var(--tw-rotate-y) var(--tw-rotate-z) var(--tw-skew-x) var(--tw-skew-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "transform~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-skew-x",
+     "transform~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-rotate-x",
+   "--tw-rotate-y",
+   "--tw-rotate-z",
+   "--tw-skew-x",
+   "--tw-skew-y",
+   "--tx-probe"
+  ]
+ },
+ "skew-y-(--tx-probe)": {
+  "candidate": "skew-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-skew-y",
+    "value": "skewY(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-skew-y"
+    ],
+    "readers": [
+     "transform"
+    ]
+   },
+   {
+    "property": "transform",
+    "value": "var(--tw-rotate-x) var(--tw-rotate-y) var(--tw-rotate-z) var(--tw-skew-x) var(--tw-skew-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "transform~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-skew-y",
+     "transform~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-rotate-x",
+   "--tw-rotate-y",
+   "--tw-rotate-z",
+   "--tw-skew-x",
+   "--tw-skew-y",
+   "--tx-probe"
+  ]
+ },
+ "transform-(--tx-probe)": {
+  "candidate": "transform-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transform"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transform"
+  ],
+  "declarations": [
+   {
+    "property": "transform",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "transform"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "transform"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "row-(--tx-probe)": {
+  "candidate": "row-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridRow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridRow"
+  ],
+  "declarations": [
+   {
+    "property": "gridRow",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridRowEnd",
+     "gridRowStart"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridRowEnd",
+     "gridRowStart"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "row-end-(--tx-probe)": {
+  "candidate": "row-end-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridRow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridRow"
+  ],
+  "declarations": [
+   {
+    "property": "gridRowEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridRowEnd"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridRowEnd"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "row-span-(--tx-probe)": {
+  "candidate": "row-span-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridRow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridRow"
+  ],
+  "declarations": [
+   {
+    "property": "gridRow",
+    "value": "span var(--tx-probe) / span var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridRowEnd",
+     "gridRowStart"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridRowEnd",
+     "gridRowStart"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "row-start-(--tx-probe)": {
+  "candidate": "row-start-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridRow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridRow"
+  ],
+  "declarations": [
+   {
+    "property": "gridRowStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridRowStart"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridRowStart"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scale-(--tx-probe)": {
+  "candidate": "scale-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scale"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scale"
+  ],
+  "declarations": [
+   {
+    "property": "scale",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scale"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scale"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scale-x-(--tx-probe)": {
+  "candidate": "scale-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scale"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scale"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-scale-x",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-scale-x"
+    ],
+    "readers": [
+     "scale"
+    ]
+   },
+   {
+    "property": "scale",
+    "value": "var(--tw-scale-x) var(--tw-scale-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "scale~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-scale-x",
+     "scale~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-scale-x",
+   "--tw-scale-y",
+   "--tx-probe"
+  ]
+ },
+ "scale-y-(--tx-probe)": {
+  "candidate": "scale-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scale"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scale"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-scale-y",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-scale-y"
+    ],
+    "readers": [
+     "scale"
+    ]
+   },
+   {
+    "property": "scale",
+    "value": "var(--tw-scale-x) var(--tw-scale-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "scale~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-scale-y",
+     "scale~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-scale-x",
+   "--tw-scale-y",
+   "--tx-probe"
+  ]
+ },
+ "scale-z-(--tx-probe)": {
+  "candidate": "scale-z-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scale"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scale"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-scale-z",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-scale-z"
+    ],
+    "readers": [
+     "scale"
+    ]
+   },
+   {
+    "property": "scale",
+    "value": "var(--tw-scale-x) var(--tw-scale-y) var(--tw-scale-z)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "scale~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-scale-z",
+     "scale~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-scale-x",
+   "--tw-scale-y",
+   "--tw-scale-z",
+   "--tx-probe"
+  ]
+ },
+ "scroll-m-(--tx-probe)": {
+  "candidate": "scroll-m-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMargin",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginBottom",
+     "scrollMarginLeft",
+     "scrollMarginRight",
+     "scrollMarginTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginBottom",
+     "scrollMarginLeft",
+     "scrollMarginRight",
+     "scrollMarginTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-mb-(--tx-probe)": {
+  "candidate": "scroll-mb-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginBottom",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginBottom"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginBottom"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-me-(--tx-probe)": {
+  "candidate": "scroll-me-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginInlineEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginBottom@2",
+     "scrollMarginBottom@4",
+     "scrollMarginLeft@1",
+     "scrollMarginRight@0",
+     "scrollMarginTop@3",
+     "scrollMarginTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginBottom@2",
+     "scrollMarginBottom@4",
+     "scrollMarginLeft@1",
+     "scrollMarginRight@0",
+     "scrollMarginTop@3",
+     "scrollMarginTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-ml-(--tx-probe)": {
+  "candidate": "scroll-ml-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginLeft",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginLeft"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginLeft"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-mr-(--tx-probe)": {
+  "candidate": "scroll-mr-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginRight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginRight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginRight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-ms-(--tx-probe)": {
+  "candidate": "scroll-ms-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginInlineStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginBottom@3",
+     "scrollMarginBottom@5",
+     "scrollMarginLeft@0",
+     "scrollMarginRight@1",
+     "scrollMarginTop@2",
+     "scrollMarginTop@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginBottom@3",
+     "scrollMarginBottom@5",
+     "scrollMarginLeft@0",
+     "scrollMarginRight@1",
+     "scrollMarginTop@2",
+     "scrollMarginTop@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-mt-(--tx-probe)": {
+  "candidate": "scroll-mt-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginTop",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-mx-(--tx-probe)": {
+  "candidate": "scroll-mx-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginInline",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginBottom@2",
+     "scrollMarginBottom@3",
+     "scrollMarginBottom@4",
+     "scrollMarginBottom@5",
+     "scrollMarginLeft@0",
+     "scrollMarginLeft@1",
+     "scrollMarginRight@0",
+     "scrollMarginRight@1",
+     "scrollMarginTop@2",
+     "scrollMarginTop@3",
+     "scrollMarginTop@4",
+     "scrollMarginTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginBottom@2",
+     "scrollMarginBottom@3",
+     "scrollMarginBottom@4",
+     "scrollMarginBottom@5",
+     "scrollMarginLeft@0",
+     "scrollMarginLeft@1",
+     "scrollMarginRight@0",
+     "scrollMarginRight@1",
+     "scrollMarginTop@2",
+     "scrollMarginTop@3",
+     "scrollMarginTop@4",
+     "scrollMarginTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-my-(--tx-probe)": {
+  "candidate": "scroll-my-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollMargin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollMargin"
+  ],
+  "declarations": [
+   {
+    "property": "scrollMarginBlock",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollMarginBottom@0",
+     "scrollMarginBottom@1",
+     "scrollMarginLeft@2",
+     "scrollMarginLeft@3",
+     "scrollMarginLeft@4",
+     "scrollMarginLeft@5",
+     "scrollMarginRight@2",
+     "scrollMarginRight@3",
+     "scrollMarginRight@4",
+     "scrollMarginRight@5",
+     "scrollMarginTop@0",
+     "scrollMarginTop@1"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollMarginBottom@0",
+     "scrollMarginBottom@1",
+     "scrollMarginLeft@2",
+     "scrollMarginLeft@3",
+     "scrollMarginLeft@4",
+     "scrollMarginLeft@5",
+     "scrollMarginRight@2",
+     "scrollMarginRight@3",
+     "scrollMarginRight@4",
+     "scrollMarginRight@5",
+     "scrollMarginTop@0",
+     "scrollMarginTop@1"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "tracking-(--tx-probe)": {
+  "candidate": "tracking-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "letterSpacing"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "letterSpacing"
+  ],
+  "declarations": [
+   {
+    "property": "letterSpacing",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "letterSpacing"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "letterSpacing"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-tracking",
+   "--tx-probe"
+  ]
+ },
+ "translate-(--tx-probe)": {
+  "candidate": "translate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "translate"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "translate"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-translate-x",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-translate-x"
+    ],
+    "readers": [
+     "translate"
+    ]
+   },
+   {
+    "property": "--tw-translate-y",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-translate-y"
+    ],
+    "readers": [
+     "translate"
+    ]
+   },
+   {
+    "property": "translate",
+    "value": "var(--tw-translate-x) var(--tw-translate-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "translate~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-translate-x",
+     "--tw-translate-y",
+     "translate~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-translate-x",
+   "--tw-translate-y",
+   "--tx-probe"
+  ]
+ },
+ "translate-x-(--tx-probe)": {
+  "candidate": "translate-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "translate"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "translate"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-translate-x",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-translate-x"
+    ],
+    "readers": [
+     "translate"
+    ]
+   },
+   {
+    "property": "translate",
+    "value": "var(--tw-translate-x) var(--tw-translate-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "translate~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-translate-x",
+     "translate~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-translate-x",
+   "--tw-translate-y",
+   "--tx-probe"
+  ]
+ },
+ "translate-y-(--tx-probe)": {
+  "candidate": "translate-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "translate"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "translate"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-translate-y",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-translate-y"
+    ],
+    "readers": [
+     "translate"
+    ]
+   },
+   {
+    "property": "translate",
+    "value": "var(--tw-translate-x) var(--tw-translate-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "translate~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-translate-y",
+     "translate~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-translate-x",
+   "--tw-translate-y",
+   "--tx-probe"
+  ]
+ },
+ "translate-z-(--tx-probe)": {
+  "candidate": "translate-z-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "translate"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "translate"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-translate-z",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-translate-z"
+    ],
+    "readers": [
+     "translate"
+    ]
+   },
+   {
+    "property": "translate",
+    "value": "var(--tw-translate-x) var(--tw-translate-y) var(--tw-translate-z)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "translate~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-translate-z",
+     "translate~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-translate-x",
+   "--tw-translate-y",
+   "--tw-translate-z",
+   "--tx-probe"
+  ]
+ },
+ "underline-offset-(--tx-probe)": {
+  "candidate": "underline-offset-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "textUnderlineOffset"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "textUnderlineOffset"
+  ],
+  "declarations": [
+   {
+    "property": "textUnderlineOffset",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "textUnderlineOffset"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "textUnderlineOffset"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "z-(--tx-probe)": {
+  "candidate": "z-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "zIndex"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "zIndex"
+  ],
+  "declarations": [
+   {
+    "property": "zIndex",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "zIndex"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "zIndex"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "@container-(--tx-probe)": {
+  "candidate": "@container-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "containerType"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "containerType"
+  ],
+  "declarations": [
+   {
+    "property": "containerType",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "containerType"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "containerType"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "accent-(--tx-probe)": {
+  "candidate": "accent-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "accentColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "accentColor"
+  ],
+  "declarations": [
+   {
+    "property": "accentColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "accentColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "accentColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "align-(--tx-probe)": {
+  "candidate": "align-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "verticalAlign"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "verticalAlign"
+  ],
+  "declarations": [
+   {
+    "property": "verticalAlign",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "verticalAlign"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "verticalAlign"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "animate-(--tx-probe)": {
+  "candidate": "animate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "animation"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "animation"
+  ],
+  "declarations": [
+   {
+    "property": "animation",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "animationDelay",
+     "animationDirection",
+     "animationDuration",
+     "animationFillMode",
+     "animationIterationCount",
+     "animationName",
+     "animationPlayState",
+     "animationRangeEnd",
+     "animationRangeStart",
+     "animationTimeline",
+     "animationTimingFunction"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "animationDelay",
+     "animationDirection",
+     "animationDuration",
+     "animationFillMode",
+     "animationIterationCount",
+     "animationName",
+     "animationPlayState",
+     "animationRangeEnd",
+     "animationRangeStart",
+     "animationTimeline",
+     "animationTimingFunction"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "aspect-(--tx-probe)": {
+  "candidate": "aspect-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "aspectRatio"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "aspectRatio"
+  ],
+  "declarations": [
+   {
+    "property": "aspectRatio",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "aspectRatio"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "aspectRatio"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "auto-cols-(--tx-probe)": {
+  "candidate": "auto-cols-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridAutoColumns"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridAutoColumns"
+  ],
+  "declarations": [
+   {
+    "property": "gridAutoColumns",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridAutoColumns"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridAutoColumns"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "auto-rows-(--tx-probe)": {
+  "candidate": "auto-rows-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridAutoRows"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridAutoRows"
+  ],
+  "declarations": [
+   {
+    "property": "gridAutoRows",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridAutoRows"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridAutoRows"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "backdrop-blur-(--tx-probe)": {
+  "candidate": "backdrop-blur-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-blur",
+    "value": "blur(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-blur"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-blur",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-brightness-(--tx-probe)": {
+  "candidate": "backdrop-brightness-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-brightness",
+    "value": "brightness(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-brightness"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-brightness",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-contrast-(--tx-probe)": {
+  "candidate": "backdrop-contrast-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-contrast",
+    "value": "contrast(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-contrast"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-contrast",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-filter-(--tx-probe)": {
+  "candidate": "backdrop-filter-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "backdropFilter",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "backdropFilter"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "backdropFilter"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "backdropFilter"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "backdrop-grayscale-(--tx-probe)": {
+  "candidate": "backdrop-grayscale-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-grayscale",
+    "value": "grayscale(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-grayscale"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-grayscale",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-hue-rotate-(--tx-probe)": {
+  "candidate": "backdrop-hue-rotate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-hue-rotate",
+    "value": "hue-rotate(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-hue-rotate"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-hue-rotate",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-invert-(--tx-probe)": {
+  "candidate": "backdrop-invert-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-invert",
+    "value": "invert(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-invert"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-invert",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-opacity-(--tx-probe)": {
+  "candidate": "backdrop-opacity-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-opacity",
+    "value": "opacity(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-opacity"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-opacity",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-saturate-(--tx-probe)": {
+  "candidate": "backdrop-saturate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-saturate",
+    "value": "saturate(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-saturate"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-saturate",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "backdrop-sepia-(--tx-probe)": {
+  "candidate": "backdrop-sepia-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "backdropFilter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "backdropFilter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-backdrop-sepia",
+    "value": "sepia(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-backdrop-sepia"
+    ],
+    "readers": [
+     "backdropFilter"
+    ]
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   },
+   {
+    "property": "backdropFilter",
+    "value": "var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "backdropFilter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-backdrop-sepia",
+     "backdropFilter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-backdrop-blur",
+   "--tw-backdrop-brightness",
+   "--tw-backdrop-contrast",
+   "--tw-backdrop-grayscale",
+   "--tw-backdrop-hue-rotate",
+   "--tw-backdrop-invert",
+   "--tw-backdrop-opacity",
+   "--tw-backdrop-saturate",
+   "--tw-backdrop-sepia",
+   "--tx-probe"
+  ]
+ },
+ "basis-(--tx-probe)": {
+  "candidate": "basis-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "flexBasis"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "flexBasis"
+  ],
+  "declarations": [
+   {
+    "property": "flexBasis",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "flexBasis"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "flexBasis"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "blur-(--tx-probe)": {
+  "candidate": "blur-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-blur",
+    "value": "blur(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-blur"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-blur",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "brightness-(--tx-probe)": {
+  "candidate": "brightness-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-brightness",
+    "value": "brightness(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-brightness"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-brightness",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "contrast-(--tx-probe)": {
+  "candidate": "contrast-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-contrast",
+    "value": "contrast(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-contrast"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-contrast",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "drop-shadow-(--tx-probe)": {
+  "candidate": "drop-shadow-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-drop-shadow",
+    "value": "drop-shadow(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-drop-shadow"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-drop-shadow",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "filter-(--tx-probe)": {
+  "candidate": "filter-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "filter",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "filter"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "filter"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "grayscale-(--tx-probe)": {
+  "candidate": "grayscale-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-grayscale",
+    "value": "grayscale(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-grayscale"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-grayscale",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "hue-rotate-(--tx-probe)": {
+  "candidate": "hue-rotate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-hue-rotate",
+    "value": "hue-rotate(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-hue-rotate"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-hue-rotate",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "invert-(--tx-probe)": {
+  "candidate": "invert-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-invert",
+    "value": "invert(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-invert"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-invert",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "saturate-(--tx-probe)": {
+  "candidate": "saturate-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-saturate",
+    "value": "saturate(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-saturate"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-saturate",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "sepia-(--tx-probe)": {
+  "candidate": "sepia-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "filter"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "filter"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-sepia",
+    "value": "sepia(var(--tx-probe))",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-sepia"
+    ],
+    "readers": [
+     "filter"
+    ]
+   },
+   {
+    "property": "filter",
+    "value": "var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "filter~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-sepia",
+     "filter~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-blur",
+   "--tw-brightness",
+   "--tw-contrast",
+   "--tw-drop-shadow",
+   "--tw-grayscale",
+   "--tw-hue-rotate",
+   "--tw-invert",
+   "--tw-saturate",
+   "--tw-sepia",
+   "--tx-probe"
+  ]
+ },
+ "border-(--tx-probe)": {
+  "candidate": "border-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomColor",
+     "borderLeftColor",
+     "borderRightColor",
+     "borderTopColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomColor",
+     "borderLeftColor",
+     "borderRightColor",
+     "borderTopColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-b-(--tx-probe)": {
+  "candidate": "border-b-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderBottomColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-e-(--tx-probe)": {
+  "candidate": "border-e-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderInlineEndColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomColor@2",
+     "borderBottomColor@4",
+     "borderLeftColor@1",
+     "borderRightColor@0",
+     "borderTopColor@3",
+     "borderTopColor@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomColor@2",
+     "borderBottomColor@4",
+     "borderLeftColor@1",
+     "borderRightColor@0",
+     "borderTopColor@3",
+     "borderTopColor@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-l-(--tx-probe)": {
+  "candidate": "border-l-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderLeftColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderLeftColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderLeftColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-r-(--tx-probe)": {
+  "candidate": "border-r-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderRightColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderRightColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderRightColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-s-(--tx-probe)": {
+  "candidate": "border-s-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderInlineStartColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomColor@3",
+     "borderBottomColor@5",
+     "borderLeftColor@0",
+     "borderRightColor@1",
+     "borderTopColor@2",
+     "borderTopColor@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomColor@3",
+     "borderBottomColor@5",
+     "borderLeftColor@0",
+     "borderRightColor@1",
+     "borderTopColor@2",
+     "borderTopColor@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-t-(--tx-probe)": {
+  "candidate": "border-t-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderTopColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderTopColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-x-(--tx-probe)": {
+  "candidate": "border-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderInlineColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomColor@2",
+     "borderBottomColor@3",
+     "borderBottomColor@4",
+     "borderBottomColor@5",
+     "borderLeftColor@0",
+     "borderLeftColor@1",
+     "borderRightColor@0",
+     "borderRightColor@1",
+     "borderTopColor@2",
+     "borderTopColor@3",
+     "borderTopColor@4",
+     "borderTopColor@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomColor@2",
+     "borderBottomColor@3",
+     "borderBottomColor@4",
+     "borderBottomColor@5",
+     "borderLeftColor@0",
+     "borderLeftColor@1",
+     "borderRightColor@0",
+     "borderRightColor@1",
+     "borderTopColor@2",
+     "borderTopColor@3",
+     "borderTopColor@4",
+     "borderTopColor@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "border-y-(--tx-probe)": {
+  "candidate": "border-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderColor"
+  ],
+  "declarations": [
+   {
+    "property": "borderBlockColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomColor@0",
+     "borderBottomColor@1",
+     "borderLeftColor@2",
+     "borderLeftColor@3",
+     "borderLeftColor@4",
+     "borderLeftColor@5",
+     "borderRightColor@2",
+     "borderRightColor@3",
+     "borderRightColor@4",
+     "borderRightColor@5",
+     "borderTopColor@0",
+     "borderTopColor@1"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomColor@0",
+     "borderBottomColor@1",
+     "borderLeftColor@2",
+     "borderLeftColor@3",
+     "borderLeftColor@4",
+     "borderLeftColor@5",
+     "borderRightColor@2",
+     "borderRightColor@3",
+     "borderRightColor@4",
+     "borderRightColor@5",
+     "borderTopColor@0",
+     "borderTopColor@1"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "divide-(--tx-probe)": null,
+ "divide-x-(--tx-probe)": null,
+ "divide-y-(--tx-probe)": null,
+ "border-spacing-(--tx-probe)": {
+  "candidate": "border-spacing-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderSpacing"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderSpacing"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-border-spacing-x",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-border-spacing-x"
+    ],
+    "readers": [
+     "borderSpacing"
+    ]
+   },
+   {
+    "property": "--tw-border-spacing-y",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-border-spacing-y"
+    ],
+    "readers": [
+     "borderSpacing"
+    ]
+   },
+   {
+    "property": "borderSpacing",
+    "value": "var(--tw-border-spacing-x) var(--tw-border-spacing-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "borderSpacing~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-border-spacing-x",
+     "--tw-border-spacing-y",
+     "borderSpacing~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-border-spacing-x",
+   "--tw-border-spacing-y",
+   "--tx-probe"
+  ]
+ },
+ "border-spacing-x-(--tx-probe)": {
+  "candidate": "border-spacing-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderSpacing"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderSpacing"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-border-spacing-x",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-border-spacing-x"
+    ],
+    "readers": [
+     "borderSpacing"
+    ]
+   },
+   {
+    "property": "borderSpacing",
+    "value": "var(--tw-border-spacing-x) var(--tw-border-spacing-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "borderSpacing~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-border-spacing-x",
+     "borderSpacing~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-border-spacing-x",
+   "--tw-border-spacing-y",
+   "--tx-probe"
+  ]
+ },
+ "border-spacing-y-(--tx-probe)": {
+  "candidate": "border-spacing-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderSpacing"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderSpacing"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-border-spacing-y",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-border-spacing-y"
+    ],
+    "readers": [
+     "borderSpacing"
+    ]
+   },
+   {
+    "property": "borderSpacing",
+    "value": "var(--tw-border-spacing-x) var(--tw-border-spacing-y)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "borderSpacing~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-border-spacing-y",
+     "borderSpacing~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-border-spacing-x",
+   "--tw-border-spacing-y",
+   "--tx-probe"
+  ]
+ },
+ "caret-(--tx-probe)": {
+  "candidate": "caret-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "caretColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "caretColor"
+  ],
+  "declarations": [
+   {
+    "property": "caretColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "caretColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "caretColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "columns-(--tx-probe)": {
+  "candidate": "columns-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "columns"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "columns"
+  ],
+  "declarations": [
+   {
+    "property": "columns",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "columnCount",
+     "columnWidth"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "columnCount",
+     "columnWidth"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "contain-(--tx-probe)": {
+  "candidate": "contain-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "contain"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "contain"
+  ],
+  "declarations": [
+   {
+    "property": "contain",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "contain"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "contain"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "content-(--tx-probe)": {
+  "candidate": "content-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "content"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "content"
+  ],
+  "declarations": [
+   {
+    "property": "content",
+    "value": "var(--tw-content)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "content~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "content~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-content",
+   "--tx-probe"
+  ]
+ },
+ "cursor-(--tx-probe)": {
+  "candidate": "cursor-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "cursor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "cursor"
+  ],
+  "declarations": [
+   {
+    "property": "cursor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "cursor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "cursor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "decoration-(--tx-probe)": {
+  "candidate": "decoration-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "textDecorationColor"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "textDecorationColor"
+  ],
+  "declarations": [
+   {
+    "property": "textDecorationColor",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "textDecorationColor"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "textDecorationColor"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "delay-(--tx-probe)": {
+  "candidate": "delay-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transitionDelay"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transitionDelay"
+  ],
+  "declarations": [
+   {
+    "property": "transitionDelay",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "transitionDelay"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "transitionDelay"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "duration-(--tx-probe)": {
+  "candidate": "duration-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transitionDuration"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transitionDuration"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-duration",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-duration"
+    ],
+    "readers": [
+     "transitionDuration"
+    ]
+   },
+   {
+    "property": "transitionDuration",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "transitionDuration"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-duration",
+     "transitionDuration"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-duration",
+   "--tx-probe"
+  ]
+ },
+ "ease-(--tx-probe)": {
+  "candidate": "ease-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transitionTimingFunction"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transitionTimingFunction"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-ease",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-ease"
+    ],
+    "readers": [
+     "transitionTimingFunction"
+    ]
+   },
+   {
+    "property": "transitionTimingFunction",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "transitionTimingFunction"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-ease",
+     "transitionTimingFunction"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-ease",
+   "--tx-probe"
+  ]
+ },
+ "fill-(--tx-probe)": {
+  "candidate": "fill-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "fill"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "fill"
+  ],
+  "declarations": [
+   {
+    "property": "fill",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "fill"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "fill"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "flex-(--tx-probe)": {
+  "candidate": "flex-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "flex"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "flex"
+  ],
+  "declarations": [
+   {
+    "property": "flex",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "flexBasis",
+     "flexGrow",
+     "flexShrink"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "flexBasis",
+     "flexGrow",
+     "flexShrink"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "font-(--tx-probe)": {
+  "candidate": "font-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "fontWeight"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "fontWeight"
+  ],
+  "declarations": [
+   {
+    "property": "fontWeight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "fontWeight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "fontWeight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-font-weight",
+   "--tx-probe"
+  ]
+ },
+ "font-stretch-(--tx-probe)": {
+  "candidate": "font-stretch-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "fontStretch"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "fontStretch"
+  ],
+  "declarations": [
+   {
+    "property": "fontStretch",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "fontStretch"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "fontStretch"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "gap-(--tx-probe)": {
+  "candidate": "gap-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gap"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gap"
+  ],
+  "declarations": [
+   {
+    "property": "gap",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "columnGap",
+     "rowGap"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "columnGap",
+     "rowGap"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "gap-x-(--tx-probe)": {
+  "candidate": "gap-x-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gap"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gap"
+  ],
+  "declarations": [
+   {
+    "property": "columnGap",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "columnGap"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "columnGap"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "gap-y-(--tx-probe)": {
+  "candidate": "gap-y-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gap"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gap"
+  ],
+  "declarations": [
+   {
+    "property": "rowGap",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "rowGap"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "rowGap"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "grid-cols-(--tx-probe)": {
+  "candidate": "grid-cols-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridTemplateColumns"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridTemplateColumns"
+  ],
+  "declarations": [
+   {
+    "property": "gridTemplateColumns",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridTemplateColumns"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridTemplateColumns"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "grid-rows-(--tx-probe)": {
+  "candidate": "grid-rows-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "gridTemplateRows"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "gridTemplateRows"
+  ],
+  "declarations": [
+   {
+    "property": "gridTemplateRows",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "gridTemplateRows"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "gridTemplateRows"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "grow-(--tx-probe)": {
+  "candidate": "grow-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "flexGrow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "flexGrow"
+  ],
+  "declarations": [
+   {
+    "property": "flexGrow",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "flexGrow"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "flexGrow"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "h-(--tx-probe)": {
+  "candidate": "h-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "height"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "height"
+  ],
+  "declarations": [
+   {
+    "property": "height",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "height"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "height"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "inset-ring-(--tx-probe)": {
+  "candidate": "inset-ring-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "boxShadow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "boxShadow"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-inset-ring-color",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-inset-ring-color"
+    ],
+    "readers": [
+     "boxShadow"
+    ]
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-inset-ring-color"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-inset-ring-color",
+   "--tx-probe"
+  ]
+ },
+ "inset-shadow-(--tx-probe)": {
+  "candidate": "inset-shadow-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "boxShadow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "boxShadow"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-inset-shadow",
+    "value": "inset var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-inset-shadow"
+    ],
+    "readers": [
+     "boxShadow"
+    ]
+   },
+   {
+    "property": "boxShadow",
+    "value": "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "boxShadow~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-inset-shadow",
+     "boxShadow~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-inset-ring-shadow",
+   "--tw-inset-shadow",
+   "--tw-ring-offset-shadow",
+   "--tw-ring-shadow",
+   "--tw-shadow",
+   "--tx-probe"
+  ]
+ },
+ "ring-(--tx-probe)": {
+  "candidate": "ring-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "boxShadow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "boxShadow"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-ring-color",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-ring-color"
+    ],
+    "readers": [
+     "boxShadow"
+    ]
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-ring-color"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-ring-color",
+   "--tx-probe"
+  ]
+ },
+ "ring-offset-(--tx-probe)": {
+  "candidate": "ring-offset-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "boxShadow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "boxShadow"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-ring-offset-color",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-ring-offset-color"
+    ],
+    "readers": [
+     "boxShadow"
+    ]
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-ring-offset-color"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-ring-offset-color",
+   "--tx-probe"
+  ]
+ },
+ "shadow-(--tx-probe)": {
+  "candidate": "shadow-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "boxShadow"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "boxShadow"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-shadow",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-shadow"
+    ],
+    "readers": [
+     "boxShadow"
+    ]
+   },
+   {
+    "property": "boxShadow",
+    "value": "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": true,
+    "cells": [
+     "boxShadow~"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-shadow",
+     "boxShadow~"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-inset-ring-shadow",
+   "--tw-inset-shadow",
+   "--tw-ring-offset-shadow",
+   "--tw-ring-shadow",
+   "--tw-shadow",
+   "--tx-probe"
+  ]
+ },
+ "leading-(--tx-probe)": {
+  "candidate": "leading-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "lineHeight"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "lineHeight"
+  ],
+  "declarations": [
+   {
+    "property": "--tw-leading",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "--tw-leading"
+    ],
+    "readers": [
+     "lineHeight"
+    ]
+   },
+   {
+    "property": "lineHeight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "lineHeight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "--tw-leading",
+     "lineHeight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tw-leading",
+   "--tx-probe"
+  ]
+ },
+ "line-clamp-(--tx-probe)": null,
+ "list-(--tx-probe)": {
+  "candidate": "list-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "listStyleType"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "listStyleType"
+  ],
+  "declarations": [
+   {
+    "property": "listStyleType",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "listStyleType"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "listStyleType"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "list-image-(--tx-probe)": {
+  "candidate": "list-image-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "listStyleImage"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "listStyleImage"
+  ],
+  "declarations": [
+   {
+    "property": "listStyleImage",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "listStyleImage"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "listStyleImage"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "max-h-(--tx-probe)": {
+  "candidate": "max-h-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "maxHeight"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "maxHeight"
+  ],
+  "declarations": [
+   {
+    "property": "maxHeight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "maxHeight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "maxHeight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "max-w-(--tx-probe)": {
+  "candidate": "max-w-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "maxWidth"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "maxWidth"
+  ],
+  "declarations": [
+   {
+    "property": "maxWidth",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "maxWidth"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "maxWidth"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "max-w-screen-(--tx-probe)": null,
+ "min-h-(--tx-probe)": {
+  "candidate": "min-h-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "minHeight"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "minHeight"
+  ],
+  "declarations": [
+   {
+    "property": "minHeight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "minHeight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "minHeight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "min-w-(--tx-probe)": {
+  "candidate": "min-w-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "minWidth"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "minWidth"
+  ],
+  "declarations": [
+   {
+    "property": "minWidth",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "minWidth"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "minWidth"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "object-(--tx-probe)": {
+  "candidate": "object-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "objectPosition"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "objectPosition"
+  ],
+  "declarations": [
+   {
+    "property": "objectPosition",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "objectPosition"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "objectPosition"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "opacity-(--tx-probe)": {
+  "candidate": "opacity-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "opacity"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "opacity"
+  ],
+  "declarations": [
+   {
+    "property": "opacity",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "opacity"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "opacity"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "origin-(--tx-probe)": {
+  "candidate": "origin-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transformOrigin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transformOrigin"
+  ],
+  "declarations": [
+   {
+    "property": "transformOrigin",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "transformOrigin"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "transformOrigin"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "p-(--tx-probe)": {
+  "candidate": "p-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "padding",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingBottom",
+     "paddingLeft",
+     "paddingRight",
+     "paddingTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingBottom",
+     "paddingLeft",
+     "paddingRight",
+     "paddingTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "pb-(--tx-probe)": {
+  "candidate": "pb-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingBottom",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingBottom"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingBottom"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "pe-(--tx-probe)": {
+  "candidate": "pe-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingInlineEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingBottom@2",
+     "paddingBottom@4",
+     "paddingLeft@1",
+     "paddingRight@0",
+     "paddingTop@3",
+     "paddingTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingBottom@2",
+     "paddingBottom@4",
+     "paddingLeft@1",
+     "paddingRight@0",
+     "paddingTop@3",
+     "paddingTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "pl-(--tx-probe)": {
+  "candidate": "pl-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingLeft",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingLeft"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingLeft"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "pr-(--tx-probe)": {
+  "candidate": "pr-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingRight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingRight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingRight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "ps-(--tx-probe)": {
+  "candidate": "ps-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingInlineStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingBottom@3",
+     "paddingBottom@5",
+     "paddingLeft@0",
+     "paddingRight@1",
+     "paddingTop@2",
+     "paddingTop@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingBottom@3",
+     "paddingBottom@5",
+     "paddingLeft@0",
+     "paddingRight@1",
+     "paddingTop@2",
+     "paddingTop@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "pt-(--tx-probe)": {
+  "candidate": "pt-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingTop",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "px-(--tx-probe)": {
+  "candidate": "px-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingInline",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingBottom@2",
+     "paddingBottom@3",
+     "paddingBottom@4",
+     "paddingBottom@5",
+     "paddingLeft@0",
+     "paddingLeft@1",
+     "paddingRight@0",
+     "paddingRight@1",
+     "paddingTop@2",
+     "paddingTop@3",
+     "paddingTop@4",
+     "paddingTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingBottom@2",
+     "paddingBottom@3",
+     "paddingBottom@4",
+     "paddingBottom@5",
+     "paddingLeft@0",
+     "paddingLeft@1",
+     "paddingRight@0",
+     "paddingRight@1",
+     "paddingTop@2",
+     "paddingTop@3",
+     "paddingTop@4",
+     "paddingTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "py-(--tx-probe)": {
+  "candidate": "py-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "padding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "padding"
+  ],
+  "declarations": [
+   {
+    "property": "paddingBlock",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "paddingBottom@0",
+     "paddingBottom@1",
+     "paddingLeft@2",
+     "paddingLeft@3",
+     "paddingLeft@4",
+     "paddingLeft@5",
+     "paddingRight@2",
+     "paddingRight@3",
+     "paddingRight@4",
+     "paddingRight@5",
+     "paddingTop@0",
+     "paddingTop@1"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "paddingBottom@0",
+     "paddingBottom@1",
+     "paddingLeft@2",
+     "paddingLeft@3",
+     "paddingLeft@4",
+     "paddingLeft@5",
+     "paddingRight@2",
+     "paddingRight@3",
+     "paddingRight@4",
+     "paddingRight@5",
+     "paddingTop@0",
+     "paddingTop@1"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "perspective-(--tx-probe)": {
+  "candidate": "perspective-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "perspective"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "perspective"
+  ],
+  "declarations": [
+   {
+    "property": "perspective",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "perspective"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "perspective"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "perspective-origin-(--tx-probe)": {
+  "candidate": "perspective-origin-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "perspectiveOrigin"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "perspectiveOrigin"
+  ],
+  "declarations": [
+   {
+    "property": "perspectiveOrigin",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "perspectiveOrigin"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "perspectiveOrigin"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "placeholder-(--tx-probe)": null,
+ "text-(--tx-probe)": {
+  "candidate": "text-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "color"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "color"
+  ],
+  "declarations": [
+   {
+    "property": "color",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "color"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "color"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-(--tx-probe)": {
+  "candidate": "rounded-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius",
+     "borderBottomRightRadius",
+     "borderTopLeftRadius",
+     "borderTopRightRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius",
+     "borderBottomRightRadius",
+     "borderTopLeftRadius",
+     "borderTopRightRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-b-(--tx-probe)": {
+  "candidate": "rounded-b-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderBottomRightRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomRightRadius"
+    ],
+    "readers": []
+   },
+   {
+    "property": "borderBottomLeftRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius",
+     "borderBottomRightRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-bl-(--tx-probe)": {
+  "candidate": "rounded-bl-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderBottomLeftRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-br-(--tx-probe)": {
+  "candidate": "rounded-br-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderBottomRightRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomRightRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomRightRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-e-(--tx-probe)": {
+  "candidate": "rounded-e-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderStartEndRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@4",
+     "borderBottomRightRadius@2",
+     "borderTopLeftRadius@1",
+     "borderTopLeftRadius@5",
+     "borderTopRightRadius@0",
+     "borderTopRightRadius@3"
+    ],
+    "readers": []
+   },
+   {
+    "property": "borderEndEndRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@1",
+     "borderBottomLeftRadius@2",
+     "borderBottomRightRadius@0",
+     "borderBottomRightRadius@4",
+     "borderTopLeftRadius@3",
+     "borderTopRightRadius@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius@1",
+     "borderBottomLeftRadius@2",
+     "borderBottomLeftRadius@4",
+     "borderBottomRightRadius@0",
+     "borderBottomRightRadius@2",
+     "borderBottomRightRadius@4",
+     "borderTopLeftRadius@1",
+     "borderTopLeftRadius@3",
+     "borderTopLeftRadius@5",
+     "borderTopRightRadius@0",
+     "borderTopRightRadius@3",
+     "borderTopRightRadius@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-ee-(--tx-probe)": {
+  "candidate": "rounded-ee-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderEndEndRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@1",
+     "borderBottomLeftRadius@2",
+     "borderBottomRightRadius@0",
+     "borderBottomRightRadius@4",
+     "borderTopLeftRadius@3",
+     "borderTopRightRadius@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius@1",
+     "borderBottomLeftRadius@2",
+     "borderBottomRightRadius@0",
+     "borderBottomRightRadius@4",
+     "borderTopLeftRadius@3",
+     "borderTopRightRadius@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-es-(--tx-probe)": {
+  "candidate": "rounded-es-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderEndStartRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@0",
+     "borderBottomLeftRadius@3",
+     "borderBottomRightRadius@1",
+     "borderBottomRightRadius@5",
+     "borderTopLeftRadius@2",
+     "borderTopRightRadius@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius@0",
+     "borderBottomLeftRadius@3",
+     "borderBottomRightRadius@1",
+     "borderBottomRightRadius@5",
+     "borderTopLeftRadius@2",
+     "borderTopRightRadius@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-l-(--tx-probe)": {
+  "candidate": "rounded-l-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderTopLeftRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopLeftRadius"
+    ],
+    "readers": []
+   },
+   {
+    "property": "borderBottomLeftRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius",
+     "borderTopLeftRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-r-(--tx-probe)": {
+  "candidate": "rounded-r-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderTopRightRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopRightRadius"
+    ],
+    "readers": []
+   },
+   {
+    "property": "borderBottomRightRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomRightRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomRightRadius",
+     "borderTopRightRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-s-(--tx-probe)": {
+  "candidate": "rounded-s-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderStartStartRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@5",
+     "borderBottomRightRadius@3",
+     "borderTopLeftRadius@0",
+     "borderTopLeftRadius@4",
+     "borderTopRightRadius@1",
+     "borderTopRightRadius@2"
+    ],
+    "readers": []
+   },
+   {
+    "property": "borderEndStartRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@0",
+     "borderBottomLeftRadius@3",
+     "borderBottomRightRadius@1",
+     "borderBottomRightRadius@5",
+     "borderTopLeftRadius@2",
+     "borderTopRightRadius@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius@0",
+     "borderBottomLeftRadius@3",
+     "borderBottomLeftRadius@5",
+     "borderBottomRightRadius@1",
+     "borderBottomRightRadius@3",
+     "borderBottomRightRadius@5",
+     "borderTopLeftRadius@0",
+     "borderTopLeftRadius@2",
+     "borderTopLeftRadius@4",
+     "borderTopRightRadius@1",
+     "borderTopRightRadius@2",
+     "borderTopRightRadius@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-se-(--tx-probe)": {
+  "candidate": "rounded-se-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderStartEndRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@4",
+     "borderBottomRightRadius@2",
+     "borderTopLeftRadius@1",
+     "borderTopLeftRadius@5",
+     "borderTopRightRadius@0",
+     "borderTopRightRadius@3"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius@4",
+     "borderBottomRightRadius@2",
+     "borderTopLeftRadius@1",
+     "borderTopLeftRadius@5",
+     "borderTopRightRadius@0",
+     "borderTopRightRadius@3"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-ss-(--tx-probe)": {
+  "candidate": "rounded-ss-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderStartStartRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderBottomLeftRadius@5",
+     "borderBottomRightRadius@3",
+     "borderTopLeftRadius@0",
+     "borderTopLeftRadius@4",
+     "borderTopRightRadius@1",
+     "borderTopRightRadius@2"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderBottomLeftRadius@5",
+     "borderBottomRightRadius@3",
+     "borderTopLeftRadius@0",
+     "borderTopLeftRadius@4",
+     "borderTopRightRadius@1",
+     "borderTopRightRadius@2"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-t-(--tx-probe)": {
+  "candidate": "rounded-t-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderTopLeftRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopLeftRadius"
+    ],
+    "readers": []
+   },
+   {
+    "property": "borderTopRightRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopRightRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderTopLeftRadius",
+     "borderTopRightRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-tl-(--tx-probe)": {
+  "candidate": "rounded-tl-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderTopLeftRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopLeftRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderTopLeftRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "rounded-tr-(--tx-probe)": {
+  "candidate": "rounded-tr-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "borderRadius"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "borderRadius"
+  ],
+  "declarations": [
+   {
+    "property": "borderTopRightRadius",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "borderTopRightRadius"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "borderTopRightRadius"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-p-(--tx-probe)": {
+  "candidate": "scroll-p-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPadding",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingBottom",
+     "scrollPaddingLeft",
+     "scrollPaddingRight",
+     "scrollPaddingTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingBottom",
+     "scrollPaddingLeft",
+     "scrollPaddingRight",
+     "scrollPaddingTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-pb-(--tx-probe)": {
+  "candidate": "scroll-pb-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingBottom",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingBottom"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingBottom"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-pe-(--tx-probe)": {
+  "candidate": "scroll-pe-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingInlineEnd",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingBottom@2",
+     "scrollPaddingBottom@4",
+     "scrollPaddingLeft@1",
+     "scrollPaddingRight@0",
+     "scrollPaddingTop@3",
+     "scrollPaddingTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingBottom@2",
+     "scrollPaddingBottom@4",
+     "scrollPaddingLeft@1",
+     "scrollPaddingRight@0",
+     "scrollPaddingTop@3",
+     "scrollPaddingTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-pl-(--tx-probe)": {
+  "candidate": "scroll-pl-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingLeft",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingLeft"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingLeft"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-pr-(--tx-probe)": {
+  "candidate": "scroll-pr-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingRight",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingRight"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingRight"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-ps-(--tx-probe)": {
+  "candidate": "scroll-ps-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingInlineStart",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingBottom@3",
+     "scrollPaddingBottom@5",
+     "scrollPaddingLeft@0",
+     "scrollPaddingRight@1",
+     "scrollPaddingTop@2",
+     "scrollPaddingTop@4"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingBottom@3",
+     "scrollPaddingBottom@5",
+     "scrollPaddingLeft@0",
+     "scrollPaddingRight@1",
+     "scrollPaddingTop@2",
+     "scrollPaddingTop@4"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-pt-(--tx-probe)": {
+  "candidate": "scroll-pt-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingTop",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingTop"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingTop"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-px-(--tx-probe)": {
+  "candidate": "scroll-px-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingInline",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingBottom@2",
+     "scrollPaddingBottom@3",
+     "scrollPaddingBottom@4",
+     "scrollPaddingBottom@5",
+     "scrollPaddingLeft@0",
+     "scrollPaddingLeft@1",
+     "scrollPaddingRight@0",
+     "scrollPaddingRight@1",
+     "scrollPaddingTop@2",
+     "scrollPaddingTop@3",
+     "scrollPaddingTop@4",
+     "scrollPaddingTop@5"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingBottom@2",
+     "scrollPaddingBottom@3",
+     "scrollPaddingBottom@4",
+     "scrollPaddingBottom@5",
+     "scrollPaddingLeft@0",
+     "scrollPaddingLeft@1",
+     "scrollPaddingRight@0",
+     "scrollPaddingRight@1",
+     "scrollPaddingTop@2",
+     "scrollPaddingTop@3",
+     "scrollPaddingTop@4",
+     "scrollPaddingTop@5"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "scroll-py-(--tx-probe)": {
+  "candidate": "scroll-py-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "scrollPadding"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "scrollPadding"
+  ],
+  "declarations": [
+   {
+    "property": "scrollPaddingBlock",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "scrollPaddingBottom@0",
+     "scrollPaddingBottom@1",
+     "scrollPaddingLeft@2",
+     "scrollPaddingLeft@3",
+     "scrollPaddingLeft@4",
+     "scrollPaddingLeft@5",
+     "scrollPaddingRight@2",
+     "scrollPaddingRight@3",
+     "scrollPaddingRight@4",
+     "scrollPaddingRight@5",
+     "scrollPaddingTop@0",
+     "scrollPaddingTop@1"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "scrollPaddingBottom@0",
+     "scrollPaddingBottom@1",
+     "scrollPaddingLeft@2",
+     "scrollPaddingLeft@3",
+     "scrollPaddingLeft@4",
+     "scrollPaddingLeft@5",
+     "scrollPaddingRight@2",
+     "scrollPaddingRight@3",
+     "scrollPaddingRight@4",
+     "scrollPaddingRight@5",
+     "scrollPaddingTop@0",
+     "scrollPaddingTop@1"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "shrink-(--tx-probe)": {
+  "candidate": "shrink-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "flexShrink"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "flexShrink"
+  ],
+  "declarations": [
+   {
+    "property": "flexShrink",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "flexShrink"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "flexShrink"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "size-(--tx-probe)": null,
+ "w-(--tx-probe)": {
+  "candidate": "w-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "width"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "width"
+  ],
+  "declarations": [
+   {
+    "property": "width",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "width"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "width"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "stroke-(--tx-probe)": {
+  "candidate": "stroke-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "stroke"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "stroke"
+  ],
+  "declarations": [
+   {
+    "property": "stroke",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "stroke"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "stroke"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "transition-(--tx-probe)": {
+  "candidate": "transition-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "transitionProperty"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "transitionProperty"
+  ],
+  "declarations": [
+   {
+    "property": "transitionProperty",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "transitionProperty"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "transitionProperty"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ },
+ "will-change-(--tx-probe)": {
+  "candidate": "will-change-(--tx-probe)",
+  "key": {
+   "kind": "key",
+   "key": "willChange"
+  },
+  "important": false,
+  "target": "",
+  "properties": [
+   "willChange"
+  ],
+  "declarations": [
+   {
+    "property": "willChange",
+    "value": "var(--tx-probe)",
+    "important": false,
+    "target": "",
+    "condition": "",
+    "link": false,
+    "cells": [
+     "willChange"
+    ],
+    "readers": []
+   }
+  ],
+  "cells": [
+   {
+    "target": "",
+    "cells": [
+     "willChange"
+    ]
+   }
+  ],
+  "variables": [
+   "--tx-probe"
+  ]
+ }
+}

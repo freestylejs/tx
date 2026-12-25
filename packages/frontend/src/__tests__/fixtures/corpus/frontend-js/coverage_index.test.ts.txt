@@ -1,0 +1,393 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, test } from 'vitest'
+import { createTypeScriptFrontend } from '../src/index.js'
+import type {
+    PackageContractResolver,
+    PackageStyleContract,
+} from '../src/types.js'
+
+const roots: string[] = []
+afterEach(async () => {
+    await Promise.all(
+        roots
+            .splice(0)
+            .map((root) => rm(root, { recursive: true, force: true }))
+    )
+})
+
+async function root(): Promise<string> {
+    const value = await mkdtemp(path.join(os.tmpdir(), 'tx-frontend-index-'))
+    roots.push(value)
+    return value
+}
+
+async function write(
+    rootDirectory: string,
+    relative: string,
+    content: string
+): Promise<string> {
+    const absolute = path.join(rootDirectory, relative)
+    await mkdir(path.dirname(absolute), { recursive: true })
+    await writeFile(absolute, content)
+    return absolute
+}
+
+const TX = 'import { tx } from "@tailwind-x/core";\n'
+
+test('frontend accepts exact public entry facade imports and rejects unsupported files', async () => {
+    const frontend = createTypeScriptFrontend()
+    const source = [
+        'import { tx } from "@tailwind-x/core/entries/app";',
+        'export const style = tx.style({ display: "flex" });',
+    ].join('\n')
+    const result = await frontend.analyzeModule({
+        fileName: '/virtual/public-entry.ts',
+        source,
+        entryId: 'app',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.ok(result.exports.style)
+
+    await assert.rejects(
+        frontend.analyzeModule({
+            fileName: '/virtual/not-supported.txt',
+            source: 'x',
+            entryId: 'app',
+        }),
+        /TX1504: Unsupported frontend file/u
+    )
+})
+
+test('frontend parser diagnostics fail closed with source location', async () => {
+    const frontend = createTypeScriptFrontend()
+    await assert.rejects(
+        frontend.analyzeModule({
+            fileName: '/virtual/broken.ts',
+            source: `${TX}export const style = tx.style({ display: "flex" `,
+            entryId: 'app',
+        }),
+        (error: unknown) => {
+            const diagnostic = (
+                error as { diagnostic?: { code?: string; location?: unknown } }
+            ).diagnostic
+            return (
+                diagnostic?.code === 'TX1504' &&
+                diagnostic.location !== undefined
+            )
+        }
+    )
+})
+
+test('static import collection skips type-only, namespace/default, unresolved and undefined exports', async () => {
+    const directory = await root()
+    await write(
+        directory,
+        'leaf.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\nexport const token = tx.token();\n`
+    )
+    const consumer = await write(
+        directory,
+        'consumer.ts',
+        [
+            TX.trim(),
+            'import type { token } from "./leaf";',
+            'import { type token as elementTypeOnly, fragment as valueFragment } from "./leaf";',
+            'import * as namespace from "./leaf";',
+            'import defaultValue from "./leaf";',
+            'import { missing } from "./leaf";',
+            'import { whatever } from "./unresolved";',
+            'export const style = tx.style({ display: "grid" });',
+        ].join('\n')
+    )
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: consumer,
+        entryId: 'app',
+        resolveModule: async (specifier, containing) => {
+            if (specifier === './unresolved') return null
+            if (specifier === './leaf')
+                return path.join(path.dirname(containing), 'leaf.ts')
+            return null
+        },
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal('token' in result.importedStaticValues, false)
+    assert.equal('elementTypeOnly' in result.importedStaticValues, false)
+    assert.ok(result.importedStaticValues.valueFragment)
+    assert.equal('missing' in result.importedStaticValues, false)
+})
+
+test('barrel loading covers export-all, named rename, namespace export, facade skip and cache reuse', async () => {
+    const directory = await root()
+    await write(
+        directory,
+        'leaf.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\nexport const another = tx.fragment({ color: "text-red-500" });\n`
+    )
+    await write(directory, 'all.ts', 'export * from "./leaf";\n')
+    await write(
+        directory,
+        'named.ts',
+        'export { fragment as renamed } from "./leaf";\n'
+    )
+    await write(
+        directory,
+        'namespace.ts',
+        'export * as namespace from "./leaf";\nexport { fragment } from "./leaf";\n'
+    )
+    await write(
+        directory,
+        'facade.ts',
+        'export * from "@tailwind-x/core";\nexport { fragment } from "./leaf";\n'
+    )
+    await write(
+        directory,
+        'local.ts',
+        'const local = 1; export { local }; export { fragment } from "./leaf";\n'
+    )
+    const consumer = await write(
+        directory,
+        'consumer.ts',
+        [
+            TX.trim(),
+            'import { fragment, another } from "./all";',
+            'import { renamed } from "./named";',
+            'import { fragment as fromNamespace } from "./namespace";',
+            'import { fragment as fromFacade } from "./facade";',
+            'import { fragment as fromLocal } from "./local";',
+            'export const style = tx.compose(fragment, another, renamed, fromNamespace, fromFacade, fromLocal);',
+        ].join('\n')
+    )
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: consumer,
+        entryId: 'app',
+    })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.dependencies.length >= 5, true)
+})
+
+test('barrel loading skips unresolved re-exports and fails closed on missing named static exports', async () => {
+    const directory = await root()
+    await write(
+        directory,
+        'leaf.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\n`
+    )
+    await write(
+        directory,
+        'unresolved-barrel.ts',
+        'export * from "./missing";\nexport { fragment } from "./leaf";\n'
+    )
+    const good = await write(
+        directory,
+        'good.ts',
+        `${TX}import { fragment } from "./unresolved-barrel"; export const style = tx.compose(fragment);\n`
+    )
+    const frontend = createTypeScriptFrontend()
+    const result = await frontend.analyzeModule({
+        fileName: good,
+        entryId: 'app',
+        resolveModule: async (specifier, containing) => {
+            if (specifier === './missing') return null
+            const resolved = path.resolve(
+                path.dirname(containing),
+                `${specifier}.ts`
+            )
+            return resolved
+        },
+    })
+    assert.equal(result.diagnostics.length, 0)
+
+    await write(
+        directory,
+        'bad-barrel.ts',
+        'export { missing } from "./leaf";\n'
+    )
+    const bad = await write(
+        directory,
+        'bad.ts',
+        `${TX}import { missing } from "./bad-barrel"; export const style = tx.style({ display: missing });\n`
+    )
+    // The barrel loads; the TX value read through the missing name fails.
+    const failed = await frontend.analyzeModule({
+        fileName: bad,
+        entryId: 'app',
+    })
+    assert.ok(
+        failed.diagnostics.some(
+            (diagnostic) =>
+                diagnostic.code === 'TX1006' &&
+                /Re-exported static value missing could not be resolved/u.test(
+                    diagnostic.message
+                )
+        ),
+        JSON.stringify(failed.diagnostics)
+    )
+})
+
+test("a module's own export and named re-export win over its export * of the same name", async () => {
+    const directory = await root()
+    await write(
+        directory,
+        'flex.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\n`
+    )
+    await write(
+        directory,
+        'grid.ts',
+        `${TX}export const fragment = tx.fragment({ display: "grid" });\n`
+    )
+    await write(
+        directory,
+        'local.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\nexport * from "./grid";\n`
+    )
+    await write(
+        directory,
+        'named.ts',
+        'export { fragment } from "./flex";\nexport * from "./grid";\n'
+    )
+    // A linked package whose `export *` also names `fragment`.
+    await write(
+        directory,
+        'linked.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\nexport * from "@acme/ui";\n`
+    )
+    const linked: PackageStyleContract = {
+        reference: 'package-fragment',
+        name: '@acme/Fragment.xstyle',
+        package: '@acme/ui',
+        module: 'index.ts',
+        exportName: 'fragment',
+        policy: { families: ['display'] },
+    }
+    const packageContracts: PackageContractResolver = {
+        resolve: async (specifier, _file, exportName) =>
+            specifier === '@acme/ui' && exportName === 'fragment'
+                ? linked
+                : undefined,
+        exportsOf: async (specifier) =>
+            specifier === '@acme/ui' ? { fragment: linked } : {},
+    }
+    const frontend = createTypeScriptFrontend()
+    for (const barrel of ['./local', './named', './linked']) {
+        const consumer = await write(
+            directory,
+            `consumer-${barrel.slice(2)}.ts`,
+            `${TX}import { fragment } from "${barrel}";\nexport const style = tx.compose(fragment);\n`
+        )
+        const result = await frontend.analyzeModule({
+            fileName: consumer,
+            entryId: 'app',
+            packageContracts,
+        })
+        const value = result.importedStaticValues.fragment
+        assert.ok(
+            typeof value === 'object' &&
+                value !== null &&
+                'kind' in value &&
+                value.kind === 'fragment',
+            barrel
+        )
+        assert.match(value.node.getText(), /"flex"/u, barrel)
+    }
+})
+
+test('local export lists preserve imported ownership, evaluated values and type-only exclusions', async () => {
+    const directory = await root()
+    await write(
+        directory,
+        'leaf.ts',
+        `${TX}export const fragment = tx.fragment({ display: "flex" });\nexport const handle = tx.style({ display: "grid" });\n`
+    )
+    const barrel = await write(
+        directory,
+        'barrel.ts',
+        [
+            TX.trim(),
+            'import { fragment, handle } from "./leaf";',
+            'type LocalType = string;',
+            'const opacity = "opacity-50";',
+            'export const local = tx.style({ opacity });',
+            'export { type LocalType, fragment, handle as opaque, opacity, local };',
+        ].join('\n')
+    )
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: barrel,
+        entryId: 'app',
+    })
+    assert.deepEqual(result.diagnostics, [])
+    assert.ok(result.exports.fragment)
+    assert.ok(result.exports.opaque)
+    assert.ok(result.exports.local)
+    assert.equal(result.exports.opacity, 'opacity-50')
+    assert.equal('LocalType' in result.exports, false)
+
+    const consumer = await write(
+        directory,
+        'consumer.tsx',
+        'import { fragment } from "./barrel"; export const raw = <div className={fragment.display} />;'
+    )
+    const graph = await createTypeScriptFrontend().analyzeGraph([consumer], {
+        entryId: 'app',
+    })
+    assert.ok(
+        graph.diagnostics.some((diagnostic) => diagnostic.code === 'TX1502')
+    )
+})
+
+test('a public facade bound to another entry cannot claim current entry ownership', async () => {
+    const result = await createTypeScriptFrontend().analyzeModule({
+        fileName: '/virtual/other-entry.ts',
+        source: 'import { tx } from "@tailwind-x/core/entries/other"; export const value = tx.style({ display: "flex" });',
+        entryId: 'app',
+    })
+    assert.equal(result.calls.length, 0)
+})
+
+test('a rejected call of a linked contract leaves the contract binding resolved for ownership', async () => {
+    const directory = await root()
+    const linked: PackageStyleContract = {
+        reference: 'package-surface',
+        name: '@acme/Surface.xstyle',
+        package: '@acme/ui',
+        module: 'index.ts',
+        exportName: 'surfaceSx',
+        policy: { families: ['padding'] },
+    }
+    const packageContracts: PackageContractResolver = {
+        resolve: async (specifier, _file, exportName) =>
+            specifier === '@acme/ui' && exportName === 'surfaceSx'
+                ? linked
+                : undefined,
+        exportsOf: async (specifier) =>
+            specifier === '@acme/ui' ? { surfaceSx: linked } : {},
+    }
+    const frontend = createTypeScriptFrontend()
+    for (const line of [
+        'export const f = () => surfaceSx.style({ padding: "px-2" });',
+        'export const p = tx.props(surfaceSx.style({ padding: "px-2" }));',
+    ]) {
+        const consumer = await write(
+            directory,
+            'consumer.ts',
+            `${TX}import { surfaceSx } from "@acme/ui";\n${line}\n`
+        )
+        const result = await frontend.analyzeModule({
+            fileName: consumer,
+            entryId: 'app',
+            packageContracts,
+        })
+        // The uncertified call (TX1003) only: no TX1505 for the contract
+        // binding that the rejected declaration reads.
+        assert.deepEqual(
+            result.diagnostics.map((diagnostic) => diagnostic.code),
+            ['TX1003'],
+            line
+        )
+    }
+})

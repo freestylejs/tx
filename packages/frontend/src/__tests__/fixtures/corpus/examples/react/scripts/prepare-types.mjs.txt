@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import {
+    assertCanonicalPublicLayout,
+    resetGeneratedWorkspace,
+    runTx,
+} from './test-support.mjs'
+
+resetGeneratedWorkspace()
+runTx(['prepare'])
+assertCanonicalPublicLayout({ expectedEntries: ['admin', 'app'] })

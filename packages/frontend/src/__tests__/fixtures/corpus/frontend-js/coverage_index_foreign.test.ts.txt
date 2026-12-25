@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { test, vi } from 'vitest'
+import { StaticEvaluator } from '../src/evaluator.js'
+
+const state = vi.hoisted(() => ({ failOwnership: false }))
+
+vi.mock('../src/ownership.js', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../src/ownership.js')>()
+    return {
+        ...actual,
+        buildOwnership(...args: Parameters<typeof actual.buildOwnership>) {
+            if (state.failOwnership)
+                throw new TypeError('foreign-ownership-failure')
+            return actual.buildOwnership(...args)
+        },
+    }
+})
+
+const { createTypeScriptFrontend } = await import('../src/index.js')
+
+test('frontend preserves foreign errors while resolving exported compiler-owned aliases', async () => {
+    const original = StaticEvaluator.prototype.evaluateDeclaration
+    const failure = new TypeError('foreign-alias-evaluation-failure')
+    const spy = vi
+        .spyOn(StaticEvaluator.prototype, 'evaluateDeclaration')
+        .mockImplementation(function (this: StaticEvaluator, name: string) {
+            if (name === 'alias') return Promise.reject(failure)
+            return original.call(this, name)
+        })
+    try {
+        for (const declaration of [
+            'export const alias = fragment.display;',
+            'const alias = fragment.display; export { alias };',
+        ]) {
+            await assert.rejects(
+                createTypeScriptFrontend().analyzeModule({
+                    fileName: '/virtual/barrel.ts',
+                    source: `import { fragment } from "./leaf"; ${declaration}`,
+                    entryId: 'app',
+                    resolveModule: async (specifier) =>
+                        specifier === './leaf' ? '/virtual/leaf.ts' : null,
+                    readFile: async () =>
+                        'import { tx } from "@tailwind-x/core"; export const fragment = tx.fragment({ display: "flex" });',
+                }),
+                (error: unknown) => error === failure
+            )
+        }
+    } finally {
+        spy.mockRestore()
+    }
+})
+
+test('frontend rethrows foreign ownership failures instead of converting internal bugs to TX diagnostics', async () => {
+    state.failOwnership = true
+    try {
+        await assert.rejects(
+            createTypeScriptFrontend().analyzeModule({
+                fileName: '/virtual/foreign-ownership.ts',
+                source: 'import { tx } from "@tailwind-x/core"; export const style = tx.style({ display: "flex" });',
+                entryId: 'app',
+            }),
+            (error: unknown) =>
+                error instanceof TypeError &&
+                error.message === 'foreign-ownership-failure'
+        )
+    } finally {
+        state.failOwnership = false
+    }
+})

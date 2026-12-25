@@ -1,0 +1,30 @@
+import type { TxConfigInput } from '@tailwind-x/core/config'
+import { createExampleConfig } from '#tx-example-config'
+
+/**
+ * Shared TX preset for the example design system.
+ *
+ * Entry ownership remains in tx.config.ts. Preset semantics are projected from
+ * the same config factory so tests and documentation cannot retain stale
+ * typegen/cache defaults when the canonical build config changes.
+ */
+export type TxExamplePreset = Omit<
+    TxConfigInput,
+    | 'defaultEntry'
+    | 'entries'
+    | 'css'
+    | 'include'
+    | 'exclude'
+    | 'output'
+    | 'theme'
+>
+
+const config = createExampleConfig()
+
+export const txPreset: TxExamplePreset = {
+    ...(config.extend === undefined ? {} : { extend: config.extend }),
+    ...(config.dynamicValues === undefined
+        ? {}
+        : { dynamicValues: config.dynamicValues }),
+    ...(config.build === undefined ? {} : { build: config.build }),
+}

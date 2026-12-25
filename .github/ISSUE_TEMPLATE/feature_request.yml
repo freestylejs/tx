@@ -1,0 +1,17 @@
+name: Feature request
+description: Something you cannot do, or cannot do well
+labels: [enhancement]
+body:
+    - type: textarea
+      id: problem
+      attributes:
+          label: What are you trying to do?
+          description: The problem first, with the code you write today.
+      validations:
+          required: true
+    - type: textarea
+      id: proposal
+      attributes:
+          label: What would you like to write instead?
+      validations:
+          required: false

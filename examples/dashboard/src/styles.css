@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+}

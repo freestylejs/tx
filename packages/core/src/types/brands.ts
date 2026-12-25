@@ -1,0 +1,19 @@
+/** The unique symbols that brand the opaque public types; type-only, no runtime value. */
+export declare const txEntryBrand: unique symbol
+export declare const txRawCandidateBrand: unique symbol
+export declare const txVariantKeyBrand: unique symbol
+export declare const txVariantEntryBrand: unique symbol
+export declare const txVariableBindingBrand: unique symbol
+export declare const txVariableBrand: unique symbol
+export declare const txTokenSlotBrand: unique symbol
+export declare const txTokenContractBrand: unique symbol
+export declare const txTokenRefBrand: unique symbol
+export declare const txNativeRefBrand: unique symbol
+export declare const txThemeFamilyBrand: unique symbol
+export declare const txThemeOverrideBrand: unique symbol
+export declare const txPackageTokensBrand: unique symbol
+export declare const txCssExpressionBrand: unique symbol
+export declare const txStructuredValueBrand: unique symbol
+export declare const txInferBrand: unique symbol
+export declare const txCertifiedStyleBrand: unique symbol
+export declare const txMemberBrand: unique symbol
