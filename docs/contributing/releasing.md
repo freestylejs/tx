@@ -8,8 +8,12 @@ Every other workspace is private; the internal packages are bundled into `@tailw
 1. A pull request with a user-visible change carries a changeset (`pnpm changeset`).
 2. On `main`, the [Release workflow](../../.github/workflows/release.yml) opens or updates the pull request
    `chore(release): version packages`: the next versions and the changelogs.
-3. Merging that pull request is the release. The same workflow runs CI and the class universe on the merged commit, packs
-   the tarballs, publishes them, and creates the tags and GitHub releases.
+3. When the release is ready, a maintainer selects **Approve workflows to run** in that pull request. Its CI waits for
+   this [because a workflow opened it](https://docs.github.com/en/actions/concepts/security/github_token), and `main`
+   requires the CI to pass. Approving only runs the checks. Each later change on `main` updates the pull request, and
+   its CI needs approving again.
+4. Merging that pull request is the release. The same workflow runs CI and the class universe on the merged commit,
+   packs the tarballs, publishes them, and creates the tags and GitHub releases.
 
 A push without pending changesets publishes only versions the registry does not have, so a failed release is finished by
 running the workflow again.
@@ -24,9 +28,6 @@ running the workflow again.
 There is no npm token. npm trusts the `publish` job of `release.yml` in the GitHub environment `npm`
 ([trusted publishing](https://docs.npmjs.com/trusted-publishers)) and, for a public repository, attaches provenance. Add
 required reviewers to that environment to approve each release by hand.
-
-GitHub does not run workflows for a pull request that a workflow opened. Close and reopen the version pull request to run
-its CI, which `main` requires.
 
 ## Settings the release depends on
 
