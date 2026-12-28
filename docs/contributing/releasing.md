@@ -26,24 +26,27 @@ There is no npm token. npm trusts the `publish` job of `release.yml` in the GitH
 required reviewers to that environment to approve each release by hand.
 
 GitHub does not run workflows for a pull request that a workflow opened. Close and reopen the version pull request to run
-its CI.
+its CI, which `main` requires.
 
-## Setting up, once
+## Settings the release depends on
 
-1. Make the repository public. Provenance needs it, and so do the documentation links on the npm pages.
-2. In the GitHub settings:
-   - Actions > General: allow GitHub Actions to create and approve pull requests.
-   - Environments: create `npm`, limited to the branch `main`.
-   - Rules: require the check `CI` on `main`.
-   - Code security: turn on private vulnerability reporting, which `SECURITY.md` links to.
-3. With two-factor authentication on, sign in with `npm login` as an owner of the npm organization `tailwind-x`, then run
-   `node scripts/bootstrap-npm.mjs --apply` (without `--apply` it prints its commands). npm trusts a workflow only for a
-   package that exists, so it publishes an empty `0.0.0` of each package first and then adds the trusted publisher.
-4. Push `main` within 2 days: npm drops a trusted publisher that has not published by then. The workflow publishes `1.0.0`.
-5. Then, for both packages:
-   - `npm deprecate <package>@0.0.0 "Placeholder: install the latest version"`;
-   - on npmjs.com, Settings > Publishing access: require two-factor authentication and disallow tokens.
-6. Delete `scripts/bootstrap-npm.mjs`.
+GitHub, `freestylejs/tx`:
+
+- The repository is public: provenance needs it, and so do the documentation links on the npm pages.
+- Actions > General: GitHub Actions may create and approve pull requests. The organization has to allow it first.
+- Environments: `npm` accepts deployments only from the branch `main`.
+- Rules: `main` requires the check `CI`, so a change reaches it through a pull request.
+- Code security: private vulnerability reporting is on; `SECURITY.md` links to it.
+
+npm, for each of the two packages:
+
+- Trusted publisher: the repository `freestylejs/tx`, the workflow `release.yml` and the environment `npm`, allowed to
+  publish. Renaming any of them stops releases until the package's settings on npmjs.com name the new one.
+- Publishing access: require two-factor authentication and disallow tokens; the workflow uses none.
+
+npm trusts a workflow only for a package that exists. A new public package therefore needs a first version published by an
+owner of the npm organization `tailwind-x`, then its trusted publisher (`npm trust github`), before this workflow can
+release it. The empty `0.0.0` versions of the current packages were that step.
 
 ## Checking a release candidate locally
 
