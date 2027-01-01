@@ -31,7 +31,7 @@
         "ts:typecheck": "tsc --noEmit"
     },
     "dependencies": {
-        "playwright-core": "1.60.0",
+        "playwright-core": "1.66.1",
         "@tailwind-x/model": "workspace:*"
     }
 }
